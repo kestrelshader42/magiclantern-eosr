@@ -90,6 +90,7 @@ Only features the R6 does not have already are enabled. Every new option starts 
 - Open gate clips play on the camera with the whole picture, on the screen and in the viewfinder: **Playback** in the open gate submenu, ON by default. It works with the open gate entry OFF too. Change it outside playback.
 - The open gate is remembered: at power-on it turns on by itself. In photo mode it turns off, and back in movie mode it is on again after a second or two, with the size you chose. Canon's menu shows for a moment while it turns on: that is the LiveView restarting with the open gate.
 - Open gate needs Canon's **Movie digital IS** off (the lens and sensor IS work). Turned on, it turns the open gate off at once; the entry waits and says so, and turning digital IS off brings the open gate back.
+- Canon's **Clarity** and **Auto Lighting Optimizer** can stay on, but they have no effect on the open gate picture.
 
 ### Movie > ALL-I
 
