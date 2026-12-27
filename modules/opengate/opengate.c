@@ -1058,6 +1058,7 @@ static int og_prepare(const struct og_rate * r, int mode)
         *(uint32_t *) (post + 0xB4) = (uint32_t) og_post_ofs;
     }
     og_add_ram(OG_POST_PTR, 4, OG_POST_REC, (uint32_t) post, 0);
+    og_add_words(og_ltone_words, COUNT(og_ltone_words));
     og_add_words(og_memmap_words, COUNT(og_memmap_words));
     og_add_words(og_ae_words, COUNT(og_ae_words));
     og_log("AE window: whole frame, ends at the last line");
@@ -2731,6 +2732,8 @@ static MENU_UPDATE_FUNC(og_update)
             MENU_SET_VALUE("ON");
             if (crm_raw_active()) MENU_SET_RINFO("for RAW");
             else MENU_SET_RINFO("%s %s", og_mode_size[og_mode], og_rate ? og_rate->name : "");
+            if (og_rd(OG_LV_CLARITY) || og_rd(OG_LV_ALO) != 3)
+                MENU_SET_WARNING(MENU_WARN_INFO, "Canon's Clarity and Auto Lighting Opt. have no effect.");
             break;
         case OG_APPLIED:
             MENU_SET_VALUE("Ready");

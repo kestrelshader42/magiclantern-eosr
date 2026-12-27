@@ -295,6 +295,19 @@ static const struct og_word og_canvas_words[] =
     { 0xE05D8F54, 0x71D5F44F, 0xBF003901, 1, "OG AF/face canvas: subs r1,#1; nop" },
 };
 
+/* Canon's local tone unit (a pyramid filter) stays off. Clarity other than 0 and an active Auto
+ * Lighting Optimizer switch it on with one word that E0C5AC98 hands to the movie develop on
+ * every frame; its grid is laid out for the stock bands, and with the open gate rows the LV
+ * never started again (grey screen, no answer; issue #19, camera 12-27). The word now reads 0:
+ *   ldr.w r0,[r0,#0x480] -> movs r0,#0; nop
+ * so both have no effect on the open gate picture. Page 0xE0C50000 */
+static const struct og_word og_ltone_words[] =
+{
+    { 0xE0C5AE44, 0x0480F8D0, 0xBF002000, 1, "OG local tone unit off" },
+};
+#define OG_LV_CLARITY   0x131F88    /* the LV's copy: -4..4, 0 off */
+#define OG_LV_ALO       0x131F68    /* the LV's copy: 3 off (also in M / B with Canon's option) */
+
 /* memmap record 3 frame heights read by ORCA, the LCD and the encoder */
 static const struct og_word og_memmap_words[] =
 {
