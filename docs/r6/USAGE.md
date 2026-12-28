@@ -50,6 +50,14 @@ Only features the R6 does not have already are enabled. Every new option starts 
 - If the timer runs out during a clip, Canon shows its overheat warning and switches the camera off. Turn it on again, then reset.
 - For when the camera has had time to cool down, or has a fan. The temperature sensors are not reset: if the camera is really hot, it still warns, stops and shuts down.
 
+### Movie > REC in photo mode
+
+- **Movie settings**: press REC with the mode dial on a photo position and the clip is recorded with your movie mode settings, manual exposure included. Press REC again and you are back in photo mode, with your photo settings.
+- Recording starts a bit less than a second after the button, about 3 seconds with open gate. "REC: starting..." shows meanwhile; REC again cancels.
+- It records what movie mode would: open gate, 24.00p, RAW video, the shutter angle and Movie Restart work from photo mode too.
+- Turning the mode dial ends the clip, and the camera goes to the mode you turned it to.
+- **Canon** (default): REC in photo mode records with automatic exposure.
+
 ### Movie > REC with HDMI + screen
 
 - With Canon's HDMI display set to **camera + external monitor**, the image is on both screens. Turn this on to record to the card that way too, 4K 50p included.
