@@ -32,8 +32,9 @@
 #error "FEATURE_REC_FROM_PHOTO needs Canon's recording state, MVR_REC_STATE"
 #endif
 
-// LiveView must be there and stay the same for this long before REC
-#define SETTLE_MS       1000
+// movie LiveView must be there for this long before REC, with nobody asking for an
+// LV stop: open gate asks for it about 0.1 s after the mode change
+#define SETTLE_MS       500
 // no movie LiveView after this long: give up and go back to photo
 #define SWITCH_MAX_MS   10000
 // a second REC press if Canon did not start; then give up
@@ -156,8 +157,11 @@ static void rp_fail(const char * msg)
 /* From movtweak_step, every 50 ms. No long waits here: other features share the task. */
 void rec_from_photo_step(void)
 {
-    static int since, switched_ms, press_ms, tries;
+    static int since, switched_ms, press_ms, tries, last_ms;
     int now = get_ms_clock();
+    // this task also does the LV stop: what happened meanwhile was not seen here
+    int gap = now - last_ms > 300;
+    last_ms = now;
 
     if (rp_state == RP_IDLE)
         return;
@@ -198,7 +202,7 @@ void rec_from_photo_step(void)
                 break;
             }
             // open gate and others may still ask for an LV stop after a mode change
-            if (!is_movie_mode() || lv_stop_pending() || !liveview_display_idle())
+            if (gap || !is_movie_mode() || lv_stop_pending() || !liveview_display_idle())
                 since = now;
             if (now - since < SETTLE_MS)
                 break;
