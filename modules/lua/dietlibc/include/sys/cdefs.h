@@ -111,4 +111,13 @@
 #define __attribute_formatarg__(x) __attribute__((format_arg(x)))
 #endif
 
+/* used by the setjmp.h of newer newlib toolchains, which includes this file
+ * instead of newlib's own sys/cdefs.h */
+#ifndef __dead2
+#define __dead2 __attribute__((__noreturn__))
+#endif
+#ifndef __returns_twice
+#define __returns_twice __attribute__((__returns_twice__))
+#endif
+
 #endif

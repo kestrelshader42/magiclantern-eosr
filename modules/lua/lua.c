@@ -265,8 +265,9 @@ static unsigned int lua_keypress_cbr(unsigned int ctx)
             {
                 /* note: key.wait() will clear the buffer before starting to wait
                  * also msg_queue_post is not blocking, therefore, sending this
-                 * to scripts not waiting for a key press should be harmless. */
-                msg_queue_post(script->key_mq, last_keypress);
+                 * to scripts not waiting for a key press should be harmless.
+                 * a script that never ran has no queue yet */
+                if (script->key_mq) msg_queue_post(script->key_mq, last_keypress);
             }
 
             /* done waiting */
