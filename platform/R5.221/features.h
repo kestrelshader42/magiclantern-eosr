@@ -15,6 +15,16 @@
 #define FEATURE_WAVEFORM
 #define FEATURE_VECTORSCOPE
 
+/* Movie > Movie Tweaks > REC/STBY notify: among others a red frame around the image while recording.
+ * Display > Info on Canon screens: temperature and focal length on Canon's INFO screens with icons.
+ * Both only draw in ML's own layer, and are OFF by default. */
+#define FEATURE_REC_NOTIFY
+#define FEATURE_INFO_ON_CANON_SCREENS
+
+/* Debug > Debug logs: ML/LOGS/DEBUG.LOG on the card. OFF by default */
+#define FEATURE_DISK_LOG
+#define FEATURE_DEBUG_LOGS
+
 /* Debug > Screenshot: ML's graphics and the LiveView image as a file; Lua needs the function */
 #define FEATURE_SCREENSHOT
 

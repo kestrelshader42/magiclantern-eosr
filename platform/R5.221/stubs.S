@@ -46,6 +46,7 @@ THUMB_FN(0xe07f55dc, AcquireRecursiveLock)
 THUMB_FN(0xe07f56a6, ReleaseRecursiveLock)
 THUMB_FN(0xe0809e38, create_named_semaphore)
 THUMB_FN(0xe0809f34, take_semaphore)
+THUMB_FN(0xe0809f04, take_semaphore_now)        // the same with a timeout of 0; 13 = not free
 THUMB_FN(0xe0809fae, give_semaphore)
 THUMB_FN(0xe07e6b0c, msg_queue_create)
 THUMB_FN(0xe07e6bd0, msg_queue_receive)

@@ -21,6 +21,8 @@
 #define CONFIG_EXPO_CODE768
 #define CONFIG_RECORDING_FROM_SHOOTING_TYPE
 #define CONFIG_LV_INFO_AFTER_MODE_CHANGE_MS 3000
+/* Canon's "REC" is at the top right, in ML's LiveView bar: that corner stays empty in movie mode */
+#define CONFIG_REC_INDICATOR_IN_TOP_BAR
 
 /* ML's LiveView image is the one of Canon's face detection: src/faceyuv.c, FY_... in consts.h */
 #define CONFIG_FACEYUV_LV

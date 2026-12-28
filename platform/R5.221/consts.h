@@ -70,6 +70,13 @@ extern int lv_display_is_evf(void);     /* src/faceyuv.c */
 /* The viewfinder has its own set (LvInfoToggle_Initialize 0xE0A698D0): 0 has only the exposure strip
  * below the image, 1 and 2 have icons in it, 3 is not used. Table read on the camera 2026-12-28. */
 #define LV_OVERLAYS_MODE_CLEAN (lv_display_is_evf() ? 0 : 3)
+/* The same 9 states as on the R6, where 6 is the camera screen's shooting settings on black, without image.
+ * Canon asks for it on its own at 0xE0A6A070 */
+#define LV_OVERLAYS_MODE_NO_IMAGE 6
+/* FEATURE_INFO_ON_CANON_SCREENS: centre and top of the text. Below Canon's distance scale, which is there with
+ * manual focus; the R6's 342 is on that scale. Screens seen on the camera 2026-12-28 */
+#define CANON_INFO_X        330
+#define CANON_INFO_Y        374
 
 /* ---- LiveView image ---- the picture Canon's face detection works on (src/faceyuv.c). Everything here
  * is only read. Controller: init 0xE0596302 (state + 0xC = ctx of 0xB060 bytes), step 0xE05965F2 (ring),
