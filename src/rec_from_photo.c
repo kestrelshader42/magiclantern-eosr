@@ -59,6 +59,7 @@ enum rp_state
 static volatile enum rp_state rp_state;
 static volatile int rp_cancel;      // REC pressed again before the recording
 static int rp_dial;                 // the photo position to go back to
+static uint32_t rp_physical;        // where the real dial was then
 
 extern void press_rec_button(void);
 extern int raw_take_running(void);
@@ -76,9 +77,12 @@ static int rp_running(void)
     return MVR_REC_STATE || raw_take_running();
 }
 
-static int rp_dial_is_movie(void)
+/* Since the switch, the user turned the real dial. To a photo position: Canon has changed mode.
+ * To Movie: Canon's mode was already movie, only the physical position tells. */
+static int rp_dial_turned(void)
 {
-    return MODE_SWITCH_DIAL == MODE_DIAL_MOVIE && MODE_SWITCH_MOVIE;
+    return MODE_SWITCH_DIAL != MODE_DIAL_MOVIE || !MODE_SWITCH_MOVIE
+        || MODE_SWITCH_PHYSICAL != rp_physical;
 }
 
 /* What the real dial does: Canon's bytes, then its events. */
@@ -99,6 +103,7 @@ static int rp_can_start(void)
     return rec_from_photo
         && MODE_SWITCH_READY
         && !MODE_SWITCH_MOVIE && MODE_SWITCH_DIAL != MODE_DIAL_MOVIE
+        && MODE_SWITCH_PHYSICAL != MODE_DIAL_MOVIE
         && !is_movie_mode()
         && NOT_RECORDING && !rp_running()
         && liveview_display_idle();
@@ -166,9 +171,10 @@ void rec_from_photo_step(void)
     if (rp_state == RP_IDLE)
         return;
 
-    // the user turned the real dial: it is Canon's again
-    if (rp_state != RP_SWITCH && !rp_dial_is_movie())
+    // the user turned the real dial: it is Canon's again, stay where it is
+    if (rp_state != RP_SWITCH && rp_dial_turned())
     {
+        if (rp_state == RP_WAIT) NotifyBoxHide();
         rp_set_state(RP_IDLE, "dial turned");
         return;
     }
@@ -182,6 +188,7 @@ void rec_from_photo_step(void)
                 break;
             }
             rp_dial = MODE_SWITCH_DIAL;
+            rp_physical = MODE_SWITCH_PHYSICAL;
             NotifyBox(SWITCH_MAX_MS, "REC: starting...");
             rp_set_dial(MODE_DIAL_MOVIE);
             since = switched_ms = now;

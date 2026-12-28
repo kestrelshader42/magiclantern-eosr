@@ -466,6 +466,7 @@ extern int winsys_bmp_dirty_bit_neg;
 #define MODE_SWITCH_READY   (MODE_SWITCH_STATE != 0)
 #define MODE_SWITCH_MOVIE   (*(volatile uint8_t *)(MODE_SWITCH_STATE + 0xFD))
 #define MODE_SWITCH_DIAL    (*(volatile uint8_t *)(MODE_SWITCH_STATE + 0x10D))
+#define MODE_SWITCH_PHYSICAL MEM(MODE_SWITCH_STATE + 0x27C) /* where the real dial is; only read */
 #define MODE_DIAL_MOVIE     0x14
 #define MODE_SWITCH_EVENT_DIAL  0x38000000
 #define MODE_SWITCH_EVENT_MOVIE 0x50000400
