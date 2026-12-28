@@ -441,8 +441,9 @@ static int lv_mode_changed_recently(void)
 }
 #endif
 
-/* any_info_screen: also in Canon's INFO screens with icons (LiveView) */
-static int global_draw_now(int any_info_screen)
+/* any_info_screen: also in Canon's INFO screens with icons (LiveView);
+ * after_mode_change: also while Canon shows its info after a mode change */
+static int global_draw_now(int any_info_screen, int after_mode_change)
 {
 #ifdef FEATURE_GLOBAL_DRAW
     
@@ -491,7 +492,7 @@ static int global_draw_now(int any_info_screen)
             (lv_disp_mode == 0 || any_info_screen) &&
             !idle_globaldraw_disable &&
             #ifdef CONFIG_LV_INFO_AFTER_MODE_CHANGE_MS
-            !mode_changed &&
+            (!mode_changed || after_mode_change) &&
             #endif
             bmp_is_on() &&
             DISPLAY_IS_ON && 
@@ -516,7 +517,7 @@ static int global_draw_now(int any_info_screen)
 
 int get_global_draw() // menu setting, or off if
 {
-    return global_draw_now(0);
+    return global_draw_now(0, 0);
 }
 
 int get_global_draw_setting() // whatever is set in menu
@@ -528,24 +529,35 @@ int get_global_draw_setting() // whatever is set in menu
 /* Canon's INFO screens with icons, over LiveView: ML draws only a few things there (the red
  * REC frame, Display > Info on Canon screens), and only where it has a layer of its own: in
  * Canon's layer they would erase parts of the icons. */
-int canon_info_screen_shown()
+static int canon_info_shown_now(int after_mode_change)
 {
     #ifdef LV_OVERLAYS_MODE_NO_IMAGE
     if (LV_OVERLAYS_MODE == LV_OVERLAYS_MODE_NO_IMAGE) return 0;
     #endif
     /* global_draw_now() also updates lv_disp_mode */
-    return lv && global_draw_now(1) && lv_disp_mode != 0 &&
-        liveview_display_idle() && !is_zoom_mode_so_no_zebras();
+    int shown = lv && global_draw_now(1, after_mode_change) && lv_disp_mode != 0;
+    #ifdef CONFIG_LV_INFO_AFTER_MODE_CHANGE_MS
+    /* after a mode change on the clean screen too */
+    if (after_mode_change && !shown)
+        shown = lv && lv_mode_changed_recently() && global_draw_now(1, 1);
+    #endif
+    return shown && liveview_display_idle() && !is_zoom_mode_so_no_zebras();
+}
+
+int canon_info_screen_shown()
+{
+    return canon_info_shown_now(0);
 }
 #endif
 
 #if defined(FEATURE_REC_NOTIFY) && defined(FEATURE_CROPMARKS)
-/* The red REC frame in Canon's INFO screens with icons */
+/* The red REC frame in Canon's INFO screens with icons. Also right after a mode change: the
+ * frame says that the recording runs, it can't come 2 s later (REC in photo mode, issue #20) */
 int rec_frame_over_canon_info()
 {
     #ifdef CONFIG_COMPOSITOR_DEDICATED_LAYER
     extern int rec_frame_size_now();
-    return rec_frame_size_now() && RECORDING && canon_info_screen_shown();
+    return rec_frame_size_now() && RECORDING && canon_info_shown_now(1);
     #else
     return 0;
     #endif
