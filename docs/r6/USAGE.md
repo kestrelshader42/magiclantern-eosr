@@ -50,7 +50,7 @@ Only features the R6 does not have already are enabled. Every new option starts 
 - If the timer runs out during a clip, Canon shows its overheat warning and switches the camera off. Turn it on again, then reset.
 - For when the camera has had time to cool down, or has a fan. The temperature sensors are not reset: if the camera is really hot, it still warns, stops and shuts down.
 
-### Movie > REC in photo mode
+### Movie > Movie Tweaks > REC in photo mode
 
 - **Movie settings**: press REC with the mode dial on a photo position and the clip is recorded with your movie mode settings, manual exposure included. Press REC again and you are back in photo mode, with your photo settings.
 - Recording starts a bit less than a second after the button, about 3 seconds with open gate. "REC: starting..." shows meanwhile; REC again cancels.
@@ -58,21 +58,21 @@ Only features the R6 does not have already are enabled. Every new option starts 
 - Turning the mode dial ends the clip, and the camera goes to the mode you turned it to.
 - **Canon** (default): REC in photo mode records with automatic exposure.
 
-### Movie > REC with HDMI + screen
+### Movie > Movie Tweaks > REC with HDMI + screen
 
 - With Canon's HDMI display set to **camera + external monitor**, the image is on both screens. Turn this on to record to the card that way too, 4K 50p included.
 - An external recorder still starts too if Canon's HDMI REC command is on.
 - Unplugging HDMI stops the clip, which is saved normally.
 - In this mode Canon's REC indicator reads **HDMI**, also without the cable: the clip still goes to the card. With this option off, Canon's camera + external monitor setting does not record to the card even with the cable out: set HDMI display back to monitor only.
 
-### Movie > Tally light
+### Movie > Movie Tweaks > Tally light
 
 - The AF lamp on the front of the camera tells whoever is in front of it what the camera is doing:
   - **REC**: on for as long as the camera is recording, steady.
   - **Warnings**: off, and it blinks only when something needs you, also before you press REC.
   - **REC + warnings**: both.
 - **Slow blink**: 6 minutes of recording or less left on the card. **Fast blink**: the battery is low, or the card has less than a minute left (or can't record).
-- **REC brightness** (in the submenu, Q): **Full**, or **Low** for a faint light that doesn't disturb in dark scenes or with a subject close to the lens. The warnings always blink at full brightness.
+- **Tally REC brightness**: **Full**, or **Low** for a faint light that doesn't disturb in dark scenes or with a subject close to the lens. The warnings always blink at full brightness.
 
 ### Movie > Shutter angle
 
@@ -217,7 +217,7 @@ Only features the R6 does not have already are enabled. Every new option starts 
 - With an HDMI monitor or recorder, the camera screen shows your shooting info in large type on black, and HDMI gets the clean image.
 - On the page: REC and its time (or STBY), free space on the card, shutter, aperture and ISO, white balance, movie size and frame rate, battery %, temperature, open gate and anamorphic mode (e.g. 4:3 1.33x), and the heat budget, all in large type, with the same warning colours as ML's bars (the budget turns orange and red as the heat timer runs out). While recording, a red frame goes around the screen; its thickness is **Movie Tweaks > Red frame size**.
 - Set Canon's **HDMI display** (Shooting menu 8) to **camera + external monitor**, then turn this on. The page is on Canon's clean INFO screen; the other INFO screens show Canon's own info on black.
-- "NO CARD REC" means Canon would record nothing to the card in this mode: turn on **Movie > REC with HDMI + screen**.
+- "NO CARD REC" means Canon would record nothing to the card in this mode: turn on **Movie > Movie Tweaks > REC with HDMI + screen**.
 - The page comes up about 2 seconds after you plug HDMI in. The viewfinder shows the image as usual. Unplug HDMI and the image is back on the screen within about 2 seconds.
 - With Canon's camera + external monitor mode, the ML menu opens on the HDMI monitor (with this option off too).
 - Only what you see changes: the recorded files and Canon's settings stay as they are.

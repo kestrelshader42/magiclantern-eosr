@@ -2019,7 +2019,6 @@ static struct menu_entry mov_menus[] = {
     MENU_PLACEHOLDER("RAW video (CRM)"),
     MENU_PLACEHOLDER("ALL-I"),
     MENU_PLACEHOLDER("24.00p"),
-    MENU_PLACEHOLDER("REC in photo mode"),
     #ifdef FEATURE_SHUTTER_ANGLE
     {
         .name = "Shutter angle",
@@ -2067,50 +2066,6 @@ static struct menu_entry mov_menus[] = {
     #endif
     MENU_PLACEHOLDER("Heat timer"),
     MENU_PLACEHOLDER("Reset heat timer"),
-    #ifdef FEATURE_HDMI_DUAL_REC
-    {
-        .name = "REC with HDMI + screen",
-        .priv = &hdmi_dual_rec,
-        .max = 1,
-        .update = hdmi_dual_rec_display,
-        .help = "Card REC also with Canon's HDMI display: camera + monitor.",
-        .help2 = "HDMI REC command, if on, still starts an external recorder.",
-        .depends_on = DEP_MOVIE_MODE,
-    },
-    #endif
-    #ifdef FEATURE_TALLY_LIGHT
-    {
-        .name = "Tally light",
-        .priv = &tally_light,
-        .max = 3,       /* TALLY_REC | TALLY_WARN */
-        .choices = CHOICES("OFF", "REC", "Warnings", "REC + warnings"),
-        .icon_type = IT_DICE_OFF,
-        .help = "The front lamp is on while recording and / or blinks as a warning:",
-        .help2 = "slow: 6 min or less left on the card. Fast: battery low, card full.",
-        .depends_on = DEP_MOVIE_MODE,
-        .children = (struct menu_entry[]) {
-            {
-                .name = "Lamp used for",
-                .priv = &tally_light,
-                .max = 3,
-                .choices = CHOICES("OFF", "REC", "Warnings", "REC + warnings"),
-                .icon_type = IT_DICE_OFF,
-                .help = "REC: steady while recording. Warnings: blinks as a warning,",
-                .help2 = "slow: 6 min or less left on the card. Fast: battery low, card full.",
-            },
-            {
-                .name = "REC brightness",
-                .priv = &tally_low,
-                .max = 1,
-                .choices = CHOICES("Full", "Low"),
-                .icon_type = IT_DICE,
-                .help = "Low: a faint light, for dark scenes and close subjects.",
-                .help2 = "The warnings always blink at full brightness.",
-            },
-            MENU_EOL,
-        },
-    },
-    #endif
     MENU_PLACEHOLDER("Gyro data (Gyroflow)"),
     #ifdef FEATURE_GRADUAL_EXPOSURE
     {
@@ -2156,10 +2111,35 @@ static struct menu_entry movie_tweaks_menus[] = {
     {
         .name = "Movie Tweaks",
         .select = menu_open_submenu,
+        /* what is set once and kept; the entries say themselves if they need movie mode */
+        #ifdef FEATURE_REC_FROM_PHOTO
+        .help = "REC in photo mode, Movie Restart, red frame, tally light...",
+        #else
         .help = "Movie Restart, Movie Logging, REC/Standby Notify...",
-        .depends_on = DEP_MOVIE_MODE,
+        #endif
         .submenu_width = 710,
         .children =  (struct menu_entry[]) {
+                #ifdef FEATURE_REC_FROM_PHOTO
+                {
+                    .name = "REC in photo mode",
+                    .priv = &rec_from_photo,
+                    .max = 1,
+                    .choices = CHOICES("Canon", "Movie settings"),
+                    .help = "Movie settings: REC in photo mode records as in movie mode,",
+                    .help2 = "with its exposure (also M), then goes back to photo.",
+                },
+                #endif
+                #ifdef FEATURE_HDMI_DUAL_REC
+                {
+                    .name = "REC with HDMI + screen",
+                    .priv = &hdmi_dual_rec,
+                    .max = 1,
+                    .update = hdmi_dual_rec_display,
+                    .help = "Card REC also with Canon's HDMI display: camera + monitor.",
+                    .help2 = "HDMI REC command, if on, still starts an external recorder.",
+                    .depends_on = DEP_MOVIE_MODE,
+                },
+                #endif
                 #ifdef FEATURE_MOVIE_RESTART
                 {
                     .name = "Movie Restart",
@@ -2206,6 +2186,7 @@ static struct menu_entry movie_tweaks_menus[] = {
                     #ifdef FEATURE_HDMI_INFO_SCREEN
                     .help2 = "Also for the frame of Display > Info screen with HDMI.",
                     #endif
+                    .depends_on = DEP_MOVIE_MODE,
                 },
                 #ifdef FEATURE_VRAM_RGBA
                 {
@@ -2216,9 +2197,32 @@ static struct menu_entry movie_tweaks_menus[] = {
                     .choices = CHOICES("10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"),
                     .icon_type = IT_PERCENT,
                     .help = "Below 100% the image shows through the red frame.",
+                    .depends_on = DEP_MOVIE_MODE,
                 },
                 #endif
                 #endif
+                #endif
+                #ifdef FEATURE_TALLY_LIGHT
+                {
+                    .name = "Tally light",
+                    .priv = &tally_light,
+                    .max = 3,       /* TALLY_REC | TALLY_WARN */
+                    .choices = CHOICES("OFF", "REC", "Warnings", "REC + warnings"),
+                    .icon_type = IT_DICE_OFF,
+                    .help = "The front lamp is on while recording and / or blinks as a warning:",
+                    .help2 = "slow: 6 min or less left on the card. Fast: battery low, card full.",
+                    .depends_on = DEP_MOVIE_MODE,
+                },
+                {
+                    .name = "Tally REC brightness",
+                    .priv = &tally_low,
+                    .max = 1,
+                    .choices = CHOICES("Full", "Low"),
+                    .icon_type = IT_DICE,
+                    .help = "Low: a faint light, for dark scenes and close subjects.",
+                    .help2 = "The warnings always blink at full brightness.",
+                    .depends_on = DEP_MOVIE_MODE,
+                },
                 #endif
                 #ifdef FEATURE_FORCE_LIVEVIEW
                 {

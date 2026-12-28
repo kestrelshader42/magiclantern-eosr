@@ -3,6 +3,9 @@
 
 struct event;
 
+/* the option: 0 Canon, 1 movie settings */
+extern int rec_from_photo;
+
 /* GUI task: 0 = the REC key is kept from Canon */
 int handle_rec_from_photo(struct event * event);
 

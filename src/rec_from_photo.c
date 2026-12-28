@@ -14,7 +14,6 @@
  */
 
 #include "dryos.h"
-#include "menu.h"
 #include "config.h"
 #include "property.h"
 #include "gui.h"
@@ -43,7 +42,8 @@
 // after the clip is closed, before going back to photo
 #define CLOSED_MS       500
 
-static CONFIG_INT("movie.rec_from_photo", rec_from_photo, 0);
+// its menu entry is in Movie > Movie Tweaks (movtweaks.c)
+CONFIG_INT("movie.rec_from_photo", rec_from_photo, 0);
 
 enum rp_state
 {
@@ -263,24 +263,5 @@ void rec_from_photo_step(void)
             break;
     }
 }
-
-static struct menu_entry rec_from_photo_menu[] =
-{
-    {
-        .name    = "REC in photo mode",
-        .priv    = &rec_from_photo,
-        .max     = 1,
-        .choices = CHOICES("Canon", "Movie settings"),
-        .help    = "Movie settings: REC in photo mode records as in movie mode,",
-        .help2   = "with its exposure (also M), then goes back to photo.",
-    },
-};
-
-static void rec_from_photo_init()
-{
-    menu_add("Movie", rec_from_photo_menu, COUNT(rec_from_photo_menu));
-}
-
-INIT_FUNC(__FILE__, rec_from_photo_init);
 
 #endif // FEATURE_REC_FROM_PHOTO
