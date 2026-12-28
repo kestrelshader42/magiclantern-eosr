@@ -430,3 +430,46 @@ void ml_step(uint32_t round)
         marker = 0;
     }
 }
+
+#ifdef CONFIG_PTP
+/* for tests from the computer (usb.c); buttons only while ML would take them itself */
+int ml_command(uint32_t what, uint32_t arg, uint32_t *out)
+{
+    switch (what)
+    {
+    case 0:
+        out[0] = ml_state;
+        out[1] = ml_error;
+        out[2] = ml_state == ML_RUNNING && gui_menu_shown();
+        out[3] = get_assert_msg()[0] ? (uint32_t) get_assert_msg() : 0;
+        out[4] = MEM(MEM(MEMORY_POOL) + 0x28);
+        return 1;
+    case 1:
+        out[0] = _rgb_vram_layer_id;
+        out[1] = rgb_vram_info ? (uint32_t) CACHEABLE(rgb_vram_info->bitmap_data) : 0;
+        out[2] = CURRENT_GUI_MODE;
+        out[3] = events;
+        out[4] = last_button;
+        return 1;
+    case 2:
+        if (ml_state != ML_RUNNING || arg >= BGMT_PRESS_HALFSHUTTER
+            || (!gui_menu_shown() && arg != BGMT_TRASH))
+            return 0;
+        /* not fake_simple_button(): while a computer is connected, Canon locks its buttons, and ML
+         * then sends none. This one only reaches ML (ml_gui_event) */
+        GUI_Control(arg, 0, FAKE_BTN, 0);
+        return 1;
+    case 3:
+        if (ml_state != ML_RUNNING || gui_menu_shown())
+            return 0;
+        NotifyBox(5000, "Magic Lantern");
+        return 1;
+    case 6:                         /* the power goes off now on purpose: not a crash for src/module.c */
+        if (ml_state != ML_RUNNING)
+            return 0;
+        out[0] = FIO_RemoveFile("ML/MODULES/LOADING.LCK");
+        return 1;
+    }
+    return 0;
+}
+#endif

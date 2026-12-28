@@ -22,6 +22,14 @@ ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/start.o
 ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/ml.o
 ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/faceyuv.o
 
+# "make CONFIG_PTP=y": USB for development, docs/r5/USB-PTP.md
+ifeq ($(CONFIG_PTP),y)
+    ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/usb.o
+endif
+ifneq ($(filter y,$(CONFIG_PTP_CHDK) $(CONFIG_PTP_ML)),)
+    $(error the R5 has a USB operation of its own: only CONFIG_PTP=y)
+endif
+
 include ../Makefile
 .DEFAULT_GOAL := $(BUILD_DIR)/size_ok
 

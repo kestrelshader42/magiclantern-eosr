@@ -46,6 +46,9 @@ void __attribute__((naked)) fixup_boot_memory(void)
 /* one round every 500 ms */
 void start_step(uint32_t round)
 {
+#ifdef CONFIG_PTP
+    usb_step(round);        /* first: it still works when Magic Lantern does not start */
+#endif
     ml_step(round);
 }
 

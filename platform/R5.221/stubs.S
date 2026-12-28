@@ -39,6 +39,9 @@ THUMB_FN(0xe07e2d6e, FIO_CloseFile)
 THUMB_FN(0xe07e2f86, _FIO_GetFileSize64)
 THUMB_FN(0xe07e39b8, _FIO_RenameFile)
 
+/* USB, only for CONFIG_PTP=y */
+THUMB_FN(0xe029e98e, ptp_register_handler)      // called at 0xE027D410 for 0x9052
+DATA_PTR(0x190b4, ptp_command_manager)          // 0 until Canon's USB layer exists
 
 /* locks, semaphores, queues */
 THUMB_FN(0xe0809ca8, CreateRecursiveLock)
