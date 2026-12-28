@@ -64,6 +64,7 @@ static uint32_t rp_physical;        // where the real dial was then
 extern void press_rec_button(void);
 extern int raw_take_running(void);
 extern int lv_stop_pending(void);
+extern void lv_stop_mode_changed(void);
 extern int mov_time_limit_stop_pending(void);
 
 static void rp_set_state(enum rp_state state, const char * why)
@@ -94,6 +95,7 @@ static void rp_set_dial(int dial)
     MODE_SWITCH_MOVIE = movie;
     MODE_SWITCH_POST(movie ? MODE_SWITCH_EVENT_MOVIE : MODE_SWITCH_EVENT_PHOTO);
     MODE_SWITCH_SEND();
+    lv_stop_mode_changed();
 }
 
 /* Only from the photo LiveView with nothing else going on. Elsewhere (menus,
