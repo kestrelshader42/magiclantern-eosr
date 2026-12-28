@@ -729,6 +729,10 @@ void mov_time_limit_stop_step();
 void press_rec_button();
 #endif
 
+#ifdef FEATURE_REC_FROM_PHOTO
+#include "rec_from_photo.h"
+#endif
+
 void movtweak_step()
 {
     #ifdef FEATURE_MOVIE_REC_KEY
@@ -754,6 +758,10 @@ void movtweak_step()
 
     #ifdef FEATURE_TALLY_LIGHT
     tally_light_step();
+    #endif
+
+    #ifdef FEATURE_REC_FROM_PHOTO
+    rec_from_photo_step();
     #endif
 
     #if defined(FEATURE_MOVIE_RESTART) && defined(MVR_TIME_LIMIT_STOP_CALLER)
@@ -1450,6 +1458,12 @@ void mov_time_limit_rec_key(void)
         mov_limit_stop = 2;
 }
 
+// a clip has just ended at the limit: Movie Restart may still start the next one
+int mov_time_limit_stop_pending(void)
+{
+    return mov_limit_stop;
+}
+
 // From movtweak_step, after a clip that ended at the limit: the next one
 // (Movie Restart), or a message, as Canon's own notice does not appear.
 // One REC press per call and no waits: other features need this task.
@@ -2005,6 +2019,7 @@ static struct menu_entry mov_menus[] = {
     MENU_PLACEHOLDER("RAW video (CRM)"),
     MENU_PLACEHOLDER("ALL-I"),
     MENU_PLACEHOLDER("24.00p"),
+    MENU_PLACEHOLDER("REC in photo mode"),
     #ifdef FEATURE_SHUTTER_ANGLE
     {
         .name = "Shutter angle",

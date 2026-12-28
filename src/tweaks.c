@@ -3777,6 +3777,12 @@ int lv_stop_request(const char * what, int (*done)(void), int max_ms)
     return ok;
 }
 
+/* a stop is asked for or running */
+int lv_stop_pending(void)
+{
+    return lv_stop_n;
+}
+
 static int lv_stop_all_done(int since)
 {
     int t = get_ms_clock() - since;

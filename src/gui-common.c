@@ -463,6 +463,12 @@ int handle_common_events_by_feature(struct event * event)
     /* log button codes, if enabled from the Debug menu */
     spy_event(event);
 
+#ifdef FEATURE_REC_FROM_PHOTO
+    /* REC in photo mode: first the switch to movie, then ML presses REC again for all the others */
+    extern int handle_rec_from_photo(struct event * event);
+    if (handle_rec_from_photo(event) == 0) return 0;
+#endif
+
     /* a module that owns a button sees it before ML's own handlers can use or eat it */
     if (handle_module_keys_first(event) == 0) return 0;
 

@@ -459,6 +459,20 @@ extern int winsys_bmp_dirty_bit_neg;
 #define MVR_REC_TIME_MS MEM(0x8E90)     /* set just before the check */
 #define MVR_END_RECORDING() (((int (*)(void)) 0xE0BD1E4D)()) /* Thumb; 0 = refused, the clip goes on */
 
+// The mode dial, for FEATURE_REC_FROM_PHOTO (src/rec_from_photo.c). CameraConductor keeps
+// the switches in a struct: a movie byte and the dial's position. The Movie position sets
+// both and posts both events (read on camera, 2026-12-25); then CC changes mode by itself.
+#define MODE_SWITCH_STATE   MEM(0x10A88)
+#define MODE_SWITCH_READY   (MODE_SWITCH_STATE != 0)
+#define MODE_SWITCH_MOVIE   (*(volatile uint8_t *)(MODE_SWITCH_STATE + 0xFD))
+#define MODE_SWITCH_DIAL    (*(volatile uint8_t *)(MODE_SWITCH_STATE + 0x10D))
+#define MODE_DIAL_MOVIE     0x14
+#define MODE_SWITCH_EVENT_DIAL  0x38000000
+#define MODE_SWITCH_EVENT_MOVIE 0x50000400
+#define MODE_SWITCH_EVENT_PHOTO 0x50000800
+#define MODE_SWITCH_POST(event) (((void (*)(uint32_t)) 0xE0287BB1)(event)) /* Thumb */
+#define MODE_SWITCH_SEND()      (((void (*)(void)) 0xE0287B73)())          /* Thumb */
+
 // The MP4 writer limits the clip length too. mp4wInitializeMmlibParam
 // (0xE05F07CA, run at each recording start) sizes the per-file sample
 // tables for 108000 entries (pool word 0xE05F0BE8; one entry per video

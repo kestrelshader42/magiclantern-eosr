@@ -353,6 +353,7 @@ ML_SRC_OBJS_00 = \
     chdk-gui_draw.o \
     movtweaks.o \
     heat_timer.o \
+    rec_from_photo.o \
     menuhelp.o \
     menuindex.o \
     focus.o \

@@ -59,6 +59,11 @@
 // after the REC key, a full card or an error. Opt-in, saved.
 #define FEATURE_MOVIE_RESTART
 
+// Movie > REC in photo mode: REC switches the camera to movie as the mode dial does
+// (MODE_SWITCH_* in consts.h), records with the movie settings and goes back to photo
+// when the clip is closed (issue #20). Opt-in, saved.
+#define FEATURE_REC_FROM_PHOTO
+
 // Movie > Shutter angle: the exposure set as an angle of the frame (cinema style),
 // exact to one sensor line, kept when the frame rate changes; movie M only
 // (CONFIG_FRAME_SHUTTER_LINES in internals.h). Opt-in, saved.
