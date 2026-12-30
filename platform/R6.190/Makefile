@@ -17,6 +17,8 @@ CFLAGS_PLATFORM = -mthumb -mlong-calls
 PLATFORM_ARCH = armv7-a
 
 ML_BOOT_OBJ = boot-d678.o
+# on another firmware than 1.9.0 the camera starts without Magic Lantern: src/canon_start.c
+START_CANON_ON_OTHER_FIRMWARE = y
 ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/function_overrides.o
 ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/faceyuv.o
 ML_SRC_EXTRA_OBJS += $(BUILD_DIR)/compositor-r6.o
