@@ -21,7 +21,7 @@ What to do:
 
 ## The card access LED blinks steadily and nothing else happens
 
-ML found a firmware other than R6 1.9.0 and refused to start. On the cleaned build it signals this by blinking the card LED and does not continue. Remove the battery and boot with a card without ML, or update or downgrade the firmware to exactly 1.9.0.
+ML found a firmware other than R6 1.9.0 and refused to start. It then tries to start Canon's firmware without ML (not yet tested on an R6). The LED blinks when ML does not recognise this camera's boot loader, and the camera does not continue. Remove the battery and boot with a card without ML, or update or downgrade the firmware to exactly 1.9.0.
 
 ## "Missing symbol file: ML/MODULES/R6_190.sym"
 
