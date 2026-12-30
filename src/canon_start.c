@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * EOS R5: the way back to Canon when the card is used with another firmware than the one of this build.
+ * EOS R5 and EOS R6: the way back to Canon when the card is used with another firmware than the one of this build.
  * Taken from R Mod (https://github.com/WhiteAvocad0/r-mod/pull/64, src/r5_221/canon_start.c). Runs from the loaded autoexec.bin
  * on the boot loader's stack, before anything is copied: only code and constants, no variables.
  *
@@ -11,9 +11,11 @@
  * The second thing to repair: before it reads the card, the loader copies the programs of the CamIF processors (lens,
  * stabiliser) from ROM to RAM. After reading autoexec.bin it clears the RAM behind the file up to 0x10000000, and two of these
  * programs with it (0x01029000 and 0x010E7000 on R5 2.2.1). Canon's firmware does not copy them again, and the screen stays
- * dark. So the loader's own function has to do it once more, as camif_restart() in platform/R5.221/start.c does on the right
- * firmware. When that function, the one it calls or the one that tells whether the copy is done is not exactly the known one,
- * nothing of the loader is called and Canon does not start. */
+ * dark. So the loader's own function has to do it once more, as fixup_boot_memory() does on the right firmware. When that
+ * function, the one it calls or the one that tells whether the copy is done is not exactly the known one, nothing of the
+ * loader is called and Canon does not start.
+ *
+ * Seen on a camera only on an EOS R5 2.2.1. For the EOS R6 the code was only compared on a PC, with the loader of 1.9.0. */
 #include "canon_start.h"
 
 #define STR(x) STRx(x)
@@ -29,7 +31,7 @@ _Static_assert(sizeof(unsigned) == 4 && sizeof(unsigned short) == 2, "ROM words 
 #define BX 0x4700u /* bx Rm: Rm in bits 6:3 */
 #define HAND_OVER_UNITS 7u
 #define SLOT_REGION 0x40000u /* the slot must lie in the same 256 KiB of on-chip memory as on 2.2.1 */
-#define CAMIF_POLLS 1000000u /* as camif_restart() in platform/R5.221/start.c */
+#define CAMIF_POLLS 1000000u /* far more than it needs; Canon's own start waits without a limit */
 #define CRC32_POLYNOMIAL 0xEDB88320u /* of the CRC-32 in zip files, lowest bit first */
 
 /* Is this the hand-over? 1: at code an address gets its Thumb bit, is stored through a literal and jumped to behind a barrier.
@@ -125,8 +127,9 @@ static unsigned call_target(const volatile unsigned short *loader, unsigned plac
            ((0u - sign) << 24 | bit23 << 23 | bit22 << 22 | (high & 0x3FFu) << 12 | (low & 0x7FFu) << 1);
 }
 
-/* The place of CamIF_Prepare in the loader, or 0. It will be called, so everything that it runs has to be the known code: the
- * function itself, the target of its one call, and the word with an address that this second function reads. */
+/* The place of CamIF_Prepare in the loader, or 0. It will be called, so three things have to be the known ones: the function
+ * itself, the target of its one call, and the word with an address that this second function reads. What the second function
+ * calls in turn is not compared. */
 unsigned canon_start_find_prepare(const volatile unsigned short *loader, unsigned bytes, unsigned base,
                                              const struct canon_start_known *known)
 {
@@ -137,13 +140,17 @@ unsigned canon_start_find_prepare(const volatile unsigned short *loader, unsigne
     /* First make sure that all that is read below lies inside the loader. */
     if (target < 4u || target >= bytes || called + known->own_word + 4u > bytes)
         return 0u;
-    if ((called & 3u) != known->called.rest || part_crc(loader + called / 2u, &known->called) != known->called.crc)
+    if ((loader[word] | (unsigned)loader[word + 1u] << 16) != base + called + 1u)
         return 0u;
-    return (loader[word] | (unsigned)loader[word + 1u] << 16) == base + called + 1u ? place : 0u;
+    /* It has to be exactly one of the known ones. */
+    for (unsigned i = 0u; i < CANON_START_CALLED; i++)
+        if ((called & 3u) == known->called[i].rest && part_crc(loader + called / 2u, &known->called[i]) == known->called[i].crc)
+            return place;
+    return 0u;
 }
 
-/* Starts the copy and waits for its end. The wait has a limit, because a status that never changes would otherwise stop the
- * camera here for ever. */
+/* Starts the copy and waits for its end. The wait for the status has a limit, because a status that never changes would
+ * otherwise stop the camera here for ever. prepare itself waits inside the loader without a limit, as in every normal start. */
 unsigned canon_start_load_camif(void (*prepare)(void), unsigned (*status)(void), unsigned polls)
 {
     prepare();
@@ -181,8 +188,11 @@ unsigned canon_start_decide(const struct canon_start_camera *camera, const struc
 const struct canon_start_known canon_start_known = {
     .prepare = { /* 0xE0005B78; the call stands at 0x60, code goes on to 0x6E, the words it loads are at 0x80 to 0x94 */
         .sum = 0x00178780u, .crc = 0x01E5D12Eu, .from = {0x00u, 0x64u, 0x80u}, .to = {0x60u, 0x6Eu, 0x94u}, .rest = 0u},
-    .called = { /* 0xE000CF74: an empty function, the called one 4 bytes behind it; one piece, the two others are empty */
+    /* The function that CamIF_Prepare calls, from the empty function 4 bytes before it; one piece, the two others are empty. */
+    .called = {{ /* EOS R5: 0xE000CF74 */
         .sum = 0x00240113u, .crc = 0xAE309C5Au, .from = {0x00u, 0x7Cu, 0x7Cu}, .to = {0x7Cu, 0x7Cu, 0x7Cu}, .rest = 0u},
+               { /* EOS R6: 0xE000CAA4 (firmware 1.9.0). Only the distances of its six calls differ, all by the same number. */
+        .sum = 0x0023EE68u, .crc = 0x855BC2D7u, .from = {0x00u, 0x7Cu, 0x7Cu}, .to = {0x7Cu, 0x7Cu, 0x7Cu}, .rest = 0u}},
     .status = { /* 0xE000D076; code to 0x1C, a word it loads at 0x22, the third piece is empty */
         .sum = 0x0005FD3Au, .crc = 0x653CE3A2u, .from = {0x00u, 0x22u, 0x26u}, .to = {0x1Cu, 0x26u, 0x26u}, .rest = 2u},
     .own_word = 0x120u,
