@@ -814,6 +814,18 @@ void rec_frame_inside(int * right, int * top)
     *right = MIN(*right, x2 - size - 2);
     *top = MAX(*top, y1 + size + 2);
 }
+
+/* the same for a graph of w x h pixels at x, y (x in multiples of 4), with its 1-pixel border */
+void rec_frame_inside_box(int * x, int * y, int w, int h)
+{
+    extern int rec_frame_size_now();
+    int x1, y1, x2, y2, size = rec_frame_size_now();
+    if (!size || !rec_frame_area(size, &x1, &y1, &x2, &y2)) return;
+    size += 2;
+    *x = MIN(*x, x2 - size - w) & ~3;
+    *x = MAX(*x, (x1 + size + 3) & ~3);
+    *y = MAX(MIN(*y, y2 - size - h), y1 + size);
+}
 #endif
 
 void set_movie_cropmarks(int x, int y, int w, int h)

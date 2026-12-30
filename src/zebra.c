@@ -1075,6 +1075,19 @@ waveform_draw_image(
         if (!lv_luma_is_accurate()) return;
     }
 
+    #if defined(FEATURE_REC_NOTIFY) && defined(FEATURE_CROPMARKS)
+    /* inside the red REC frame, or the two would draw over each other; also in standby, so
+     * that it doesn't move at REC */
+    if (lv && is_movie_mode() && !WAVEFORM_FULLSCREEN)
+    {
+        extern void rec_frame_inside_box(int * x, int * y, int w, int h);
+        int x = x_origin, y = y_origin;
+        rec_frame_inside_box(&x, &y, WAVEFORM_WIDTH*WAVEFORM_FACTOR, height);
+        x_origin = x;
+        y_origin = y;
+    }
+    #endif
+
     // Ensure that x_origin is quad-word aligned
     x_origin &= ~3;
     
