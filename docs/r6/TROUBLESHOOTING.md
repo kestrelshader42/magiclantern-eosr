@@ -21,7 +21,7 @@ What to do:
 
 ## The card access LED blinks steadily and nothing else happens
 
-ML found a firmware other than R6 1.9.0 and refused to start. It then tries to start Canon's firmware without ML (not yet tested on an R6). The LED blinks when ML does not recognise this camera's boot loader, and the camera does not continue. Remove the battery and boot with a card without ML, or update or downgrade the firmware to exactly 1.9.0.
+ML found a firmware other than R6 1.9.0. Up to v0.5.17 the LED always blinks then, and the camera does not continue. Newer versions stay off and start Canon's firmware, as without ML; the LED blinks only when ML does not recognise the camera's boot loader. Remove the battery and boot with a card without ML, or update or downgrade the firmware to exactly 1.9.0.
 
 ## "Missing symbol file: ML/MODULES/R6_190.sym"
 
@@ -29,6 +29,7 @@ The symbols file is missing or unreadable. It must come from the same build as `
 
 ## ML menu does not open with Trash
 
+- Check that the camera is still on firmware **1.9.0**: on any other version ML stays off.
 - Check that `autoexec.bin` is on the card root and that the card has both `EOS_DEVELOP` and `BOOTDISK`.
 - Check that the boot flag is on (`BOOTFLAG.TXT` from step 1 said `EnableBootDisk() called`).
 - Make sure you are not inside a Canon dialog that captures the button.

@@ -15,7 +15,8 @@
  * function, the one it calls or the one that tells whether the copy is done is not exactly the known one, nothing of the
  * loader is called and Canon does not start.
  *
- * Seen on a camera only on an EOS R5 2.2.1. For the EOS R6 the code was only compared on a PC, with the loader of 1.9.0. */
+ * Tested on one EOS R5 2.2.1 and one EOS R6 1.9.0, each with a build that expects another signature; not with a real other
+ * firmware version. */
 #include "canon_start.h"
 
 #define STR(x) STRx(x)

@@ -65,8 +65,8 @@ MLV raw video, dual ISO, and Lua scripts that change camera settings.
 
 ## Getting started
 
-Your camera must be on firmware **1.9.0** (Canon menu > Setup > Firmware). Any other firmware:
-ML refuses to start.
+Your camera must be on firmware **1.9.0** (Canon menu > Setup > Firmware). On any other firmware
+ML stays off.
 
 1. **Turn on the boot flag**, once, with the script in [`tools/r6/bootflag-enable/`](tools/r6/bootflag-enable/)
    (an SDHC card of 32 GB or less, in slot 2).
