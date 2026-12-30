@@ -11,7 +11,7 @@ up other RAW work does not start from zero. It is written for Magic Lantern deve
 - **Canon RAW movies work**: the module takes the LiveView raw frames, has Canon's CRX hardware encoder compress
   them and writes a CRM file that Canon's tools read. 4352x2448 at 23.98p/25p runs continuously at ~65 MB/s
   (a 10:21 take at 25p, 15540 frames, 31.6 GB on a V60 card in slot 2, without a stop [cam]). Up to 5.5K:
-  5496x2904 (the whole 4K readout) and, with open gate, 5496x3656 at 23.98p/25p, ~150 MB/s on a fast card [cam].
+  5496x2904 (the whole 4K readout) and, with open gate, 5328x3552 at 23.98p/25p, ~150 MB/s on a fast card [cam].
   50p needs ~135 MB/s and 59.94p ~160 MB/s: a V60 card (~68 MB/s) fills the ~2 GB buffer in about 30 s at 50p; a
   card that sustains those rates in the slot should run on [H, untested]. Based on Lucian Paraian's R6 RAW recorder.
 - Getting Canon's LiveView raw frames to the card uncompressed **works** too. Full 5648x3000 frames were dumped at
@@ -66,12 +66,16 @@ template, with the frame tables.
   record copy came to ~46 ms a frame, more than a 25p period. So the full-height formats are read **in place** (the
   50p path: the encoder reads Canon's ring buffer, which is checked again after the encode), at 23.98p and 25p.
   50p does not fit (~21 ms a frame).
-- **5.5K 3:2 open gate (5496x3656).** Open gate edits Canon's RAW ring from three 0x16D4DE0 slots to two 0x1E70000
+- **5.3K 3:2 open gate (5328x3552).** Open gate edits Canon's RAW ring from three 0x16D4DE0 slots to two 0x1E70000
   slots and the RAW engine writes 5496x3660. The module takes the ring (slot count, slot size, height) from the
   first good read of a take and keeps it; every rotation step, the missed-frame time and the after-encode check
-  follow the slot count (with two slots a double step reads as none, so the time decides). Rows are used in
-  multiples of 8 (3656). With open gate on, every format is read in place (copy mode caught most frames late on
-  the two-slot ring) and the smaller formats are centred in the 3660 rows.
+  follow the slot count (with two slots a double step reads as none, so the time decides). With open gate on, every
+  format is read in place (copy mode caught most frames late on the two-slot ring) and centred in the 3660 rows.
+- **Why not the whole sensor in 3:2:** up to v0.5.16 this format was 5496x3656. The camera records it well and
+  LibRaw decodes every row, but Canon's decoder on the computer keeps a fixed 37 MiB per frame at 2 bytes a pixel
+  (measured in Premiere 27.0.1, CrmSdk 2.11: the picture breaks at row 3529, column 3272, exactly there), and
+  5496x3656 needs 38.3 MiB. In DaVinci Resolve it broke near row 3498 (from a screenshot, #22). Another camera id
+  or other sizes in the header change nothing. A window must stay under `CRM_DECODE_PIXELS` (`crm_source.c`).
 - Measured on a fast UHS-II card in slot 2 [cam]: 5496x2904 25p, 60 s, 1529 frames, 9.07 GB (~150 MB/s); 5496x3656
   25p, 60 s, 1539 frames, 9.6 GB (~156 MB/s); 23.98p takes of both; the store never held more than ~150 MB.
 - The CMP1 box of the template has the "median bits" flag set but no byte for it, so LibRaw falls back to 12 and

@@ -82,7 +82,7 @@ extern int crm_heap_min;            /* lowest Canon heap free seen since the tak
 struct crm_geom { uint32_t width, height, column, row; };
 #define CRM_SIZES 8u
 #define CRM_SIZE_DEFAULT 4u                     /* 4352 x 2448: every frame rate */
-#define CRM_SIZE_OPEN_GATE 0u                   /* 5496 x 3656: needs open gate's readout */
+#define CRM_SIZE_OPEN_GATE 0u                   /* 5328 x 3552: needs open gate's readout */
 extern const struct crm_geom crm_sizes[CRM_SIZES];
 extern struct crm_geom crm_take_geom;           /* the take's copy of its size */
 extern const struct crm_geom *crm_geom;         /* the take's window */

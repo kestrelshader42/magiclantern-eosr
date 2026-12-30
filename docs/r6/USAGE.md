@@ -119,7 +119,7 @@ Only features the R6 does not have already are enabled. Every new option starts 
 
   | Format | Size | Frame | Rates |
   |---|---|---|---|
-  | **5.5K 3:2 open gate** | 5496x3656 | the whole sensor, 3:2 | 23.98p, 25p; needs **Open gate 4K** on |
+  | **5.3K 3:2 open gate** | 5328x3552 | 1.03x crop, 3:2 | 23.98p, 25p; needs **Open gate 4K** on |
   | **5.5K 17:9** | 5496x2904 | full width | 23.98p, 25p |
   | 5.5K 2.86:1 | 5496x1920 | full width | all |
   | 5K 2.39:1 | 5120x2144 | 1.07x crop | all |
@@ -129,11 +129,11 @@ Only features the R6 does not have already are enabled. Every new option starts 
   | UHD | 3840x2160 | 1.43x crop | all |
 
 - The help line under **Format** shows the size, crop and rates; the menu and REC say why a format can't record right now.
-- Card speed: 4352x2448 needs about 65 MB/s at 23.98p and 25p, 135 MB/s at 50p and 160 MB/s at 59.94p; the 5.5K formats about 150 MB/s at 25p. A fast UHS-II card kept up with 60-second 5.5K takes. When the card is slower, the camera buffers about 2 GB: on a V60 card that is about 30 s at 50p.
+- Card speed: 4352x2448 needs about 65 MB/s at 23.98p and 25p, 135 MB/s at 50p and 160 MB/s at 59.94p; 5.5K 17:9 and 5.3K 3:2 about 150 MB/s at 25p. A fast UHS-II card kept up with 60-second 5.5K takes. When the card is slower, the camera buffers about 2 GB: on a V60 card that is about 30 s at 50p.
 - 59.94p needs **Movie Servo AF: Disable** (AF menu); the module tells you if it is on.
 - **Sound**: Canon's mic or jack, 48 kHz stereo.
 - The takes are `DCIM/100CANON/MVI_nnnn.CRM`, with the exposure, the lens and the date, time and time zone of the take. They show up in Canon's playback but don't play there. A short log of each take (`MVI_nnnn.TXT`) goes to the card root; **Last take** in the submenu says how the last one ended.
-- **Open gate**: RAW records its own **Format**, so while RAW is ON the open gate turns off by itself; it comes back when you turn RAW off. Only **5.5K 3:2 open gate** uses it: with that format, set **Open gate 4K** on.
+- **Open gate**: RAW records its own **Format**, so while RAW is ON the open gate turns off by itself; it comes back when you turn RAW off. Only **5.3K 3:2 open gate** uses it: with that format, set **Open gate 4K** on.
 - With 24.00p on, REC records Canon's own movie; turn it off for RAW.
 - Turning the camera off while it saves keeps the frames already on the card.
 - Premiere opens CRM files as Canon Log 2 / Cinema Gamut: choose Canon Log 3 in its Canon RAW source settings if you prefer.

@@ -16,13 +16,17 @@
 /* Windows of the RAW frame, largest first, in the menu's order (crmraw.c). Rows are for the 4K
  * readout (5496 x 2904); with open gate's 5496 x 3660 readout the take centres them again
  * (crm_src_capture). Whether the encoder's output buffers can hold a window is checked at run
- * time against Canon's own buffer sizes (crm_enc_check), not here. */
+ * time against Canon's own buffer sizes (crm_enc_check), not here.
+ * Computers set the largest window: Canon's decoder in Premiere (CrmSdk 2.11) has 37 MiB for a
+ * frame at 2 bytes a pixel, in Resolve a little less (~19.2 million pixels). The whole sensor
+ * (5496 x 3656) doesn't fit: its last rows came out wrong (#22). */
+#define CRM_DECODE_PIXELS 19100000u
 #define CRM_GEOM(w, h, x, y) { w, h, x, y }
 #define CRM_GEOM_OK(w, h, x, y) \
-    _Static_assert(((w) | (h) | (x) | (y)) % 2u == 0 && (w) + (x) <= CRM_SRC_LINE && \
+    _Static_assert(((w) | (h) | (x) | (y)) % 2u == 0 && (w) + (x) <= CRM_SRC_LINE && (w) * (h) <= CRM_DECODE_PIXELS && \
                    (h) + (y) <= CRM_OG_RAW_HEIGHT && ((x) * 3u / 2u) % 32u == 0 && (y) * CRM_SRC_STRIDE % 32u == 0 && \
                    (h) * CRM_SRC_STRIDE % 32u == 0 && (h) * CRM_SRC_STRIDE + 64u <= CRM_SRC_BLOCK, "window " #w "x" #h)
-CRM_GEOM_OK(5496u, 3656u, 0u, 0u);     /* open gate: 3660 rows, used in multiples of 8 */
+CRM_GEOM_OK(5328u, 3552u, 64u, 0u);    /* open gate: 3660 rows, used in multiples of 8 */
 CRM_GEOM_OK(5496u, 2904u, 0u, 0u);
 CRM_GEOM_OK(5496u, 1920u, 0u, 488u);
 CRM_GEOM_OK(5120u, 2144u, 192u, 376u);
@@ -31,7 +35,7 @@ CRM_GEOM_OK(4096u, 2304u, 704u, 296u);
 CRM_GEOM_OK(4096u, 2160u, 704u, 368u);
 CRM_GEOM_OK(3840u, 2160u, 832u, 368u);
 const struct crm_geom crm_sizes[CRM_SIZES] = {
-    CRM_GEOM(5496u, 3656u, 0u, 0u), CRM_GEOM(5496u, 2904u, 0u, 0u), CRM_GEOM(5496u, 1920u, 0u, 488u),
+    CRM_GEOM(5328u, 3552u, 64u, 0u), CRM_GEOM(5496u, 2904u, 0u, 0u), CRM_GEOM(5496u, 1920u, 0u, 488u),
     CRM_GEOM(5120u, 2144u, 192u, 376u), CRM_GEOM(4352u, 2448u, 576u, 224u), CRM_GEOM(4096u, 2304u, 704u, 296u),
     CRM_GEOM(4096u, 2160u, 704u, 368u), CRM_GEOM(3840u, 2160u, 832u, 368u),
 };
@@ -578,13 +582,13 @@ const char *crm_src_capture(void)
     const char *e = 0;
     /* the ring the take found (stock, or open gate's) stays for the whole take */
     ring_locked = 1;
-    if (crm_geom->height > crm_ring_h) return "5.5K 3:2 needs Open gate 4K on";
+    if (crm_geom->height > crm_ring_h) return "5.3K 3:2 needs Open gate 4K on";
     /* open gate's taller readout: the smaller windows centred in it (rows in multiples of 8) */
     if (crm_geom == &crm_take_geom && crm_ring_h != CRM_RAW_HEIGHT)
         crm_take_geom.row = ((crm_ring_h - crm_take_geom.height) / 2u) & ~7u;
     if (crm_geom->row + crm_geom->height > crm_ring_h) return "frame window outside the RAW frame";
     /* the full-height windows: ~30 ms a frame, more than 50p / 59.94p allow (2026-12-20) */
-    if (crm_period_us < 30000u && crm_geom->height >= CRM_RAW_HEIGHT) return "5.5K 17:9 and 3:2: 23.98p or 25p only";
+    if (crm_period_us < 30000u && crm_geom->height >= CRM_RAW_HEIGHT) return "5.5K 17:9 and 5.3K 3:2: 23.98p or 25p only";
     /* 2 slots: the buffer is written again ~a readout before 2 periods from its edge */
     if (crm_direct && crm_ring_n == 2u) late_max = 2u * crm_period_us / 1000u - 33u;
     /* the three-buffer rotation is seen once per take */

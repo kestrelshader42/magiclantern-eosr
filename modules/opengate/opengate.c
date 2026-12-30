@@ -69,7 +69,7 @@ enum og_state { OG_OFF, OG_ARMED, OG_APPLIED, OG_ACTIVE, OG_REMOVING };
  * (lv_stop_request). A failed live check turns it OFF, and that is what is saved then */
 enum og_mode { OG_MODE_OFF, OG_MODE_32, OG_MODE_43 };
 static CONFIG_INT("opengate.mode", og_ui, 0);
-/* the crmraw module: RAW is ON with a format that doesn't use the open gate (all but 5.5K 3:2);
+/* the crmraw module: RAW is ON with a format that doesn't use the open gate (all but 5.3K 3:2);
  * 0 when it is not loaded. The open gate is off meanwhile, and the user's choice comes back
  * with RAW OFF or RAW's 3:2 format */
 extern WEAK_FUNC(ret_0) int crmraw_own_frame(void);

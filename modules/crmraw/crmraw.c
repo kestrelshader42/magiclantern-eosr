@@ -166,7 +166,7 @@ uint32_t crm_take_names(char drive, char data[32], char log[32])
 static uint32_t q_ms;
 
 /* 24.00p excludes RAW (its rate fails the RAW rate check); open gate doesn't: RAW reads its
- * taller readout (5.5K 3:2, or the smaller sizes centred in it) */
+ * taller readout (5.3K 3:2, or the smaller sizes centred in it) */
 static int other_modules_on(void) { return crm_rd(CRM_FPS24_WORD) != CRM_FPS24_STOCK; }
 static int open_gate_on(void) { return crm_rd(CRM_OPENGATE_WORD) != CRM_OPENGATE_STOCK; }
 /* Canon's rate column: 0 59.94p, 1 50p, 3 25p, 4 23.98p */
@@ -174,7 +174,7 @@ static int fast_rate(void) { return crm_rd(CRM_RATE_COLUMN) <= 1u; }
 
 /* The sizes as the menu shows them: name, then what it is */
 static const char *const size_help[CRM_SIZES] = {
-    "5496x3656: whole sensor, 3:2. Needs Open gate 4K. 23.98/25p.",
+    "5328x3552: 1.03x crop, 3:2. Needs Open gate 4K. 23.98/25p.",
     "5496x2904: full width, 17:9. 23.98/25p.",
     "5496x1920: full width, 2.86:1.",
     "5120x2144: 1.07x crop, 2.39:1.",
@@ -189,8 +189,8 @@ static const char *size_refusal(const char **last)
 {
     uint32_t i = size_index();
     const char *why = 0, *short_why = 0;
-    if (i == CRM_SIZE_OPEN_GATE && !open_gate_on()) { why = "5.5K 3:2 needs Movie > Open gate 4K on"; short_why = "Open gate 4K off"; }
-    else if (crm_sizes[i].height >= CRM_RAW_HEIGHT && fast_rate()) { why = "5.5K 3:2 and 17:9 record at 23.98p or 25p"; short_why = "Format needs 23.98/25p"; }
+    if (i == CRM_SIZE_OPEN_GATE && !open_gate_on()) { why = "5.3K 3:2 needs Movie > Open gate 4K on"; short_why = "Open gate 4K off"; }
+    else if (crm_sizes[i].height >= CRM_RAW_HEIGHT && fast_rate()) { why = "5.3K 3:2 and 5.5K 17:9 record at 23.98p or 25p"; short_why = "Format needs 23.98/25p"; }
     if (last) *last = short_why;
     return why;
 }
@@ -202,7 +202,7 @@ static int raw_owns_rec(void) { return crm_on && movie_standby() && !other_modul
 /* for the core's info bar (lens.c): REC makes a take of this module, not Canon's clip */
 int crm_raw_active(void) { return crm_on && !other_modules_on(); }
 /* for the opengate module: the takes fit in Canon's own readout, so it stays off (all formats
- * but 5.5K 3:2, which needs its rows) */
+ * but 5.3K 3:2, which needs its rows) */
 int crmraw_own_frame(void) { return crm_raw_active() && size_index() != CRM_SIZE_OPEN_GATE; }
 
 /* A refusal before the take task, as the task's own: the notice, Last take in the menu and the
@@ -440,7 +440,7 @@ static struct menu_entry crm_menu[] =
                 .priv    = &crm_size,
                 .max     = CRM_SIZES - 1,
                 .update  = crm_size_update,
-                .choices = CHOICES("5.5K 3:2 open gate", "5.5K 17:9", "5.5K 2.86:1", "5K 2.39:1", "4.3K 16:9", "4K 16:9", "4K DCI", "UHD"),
+                .choices = CHOICES("5.3K 3:2 open gate", "5.5K 17:9", "5.5K 2.86:1", "5K 2.39:1", "4.3K 16:9", "4K 16:9", "4K DCI", "UHD"),
                 .help2   = "A new format needs a camera restart.",
             },
             {
