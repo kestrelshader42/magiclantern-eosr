@@ -1,0 +1,31 @@
+# What coverage.py asks for: "target FILES lines branches", in percent; the first line that fits counts. Every function has to be called.
+# Files with code on Canon's tasks, in the hooks and in the task that works every 20 ms have the higher target.
+target modules/cine/src/(\w+/)?(cine|cine_(\w+_driver|canon_api|waveform|waveform_inside|waveform_plan|waveform_program|waveform_task|canon_histogram|false_color|dialog|menu|menu_canon_api|dialog_canon_api|quick_touch|quick_keys|quick_hold|quick_row|panel|panel_go|panel_lines))\.[ch] 95 90
+target .* 90 80
+#
+# "ours FILE PATTERN": what belongs to the module in Magic Lantern's own files: changed lines with these words, or in a function of this name
+ours src/patch_mmu.c apply_patches_together|cpu1_|in_time|mmu_try_remap_rom_page
+ours src/dryos_rpc.c RPC_args|RPC_BUSY|request_RPC_now|repeat_RPC|do_RPC
+ours src/zebra.c TAKEN_OVER|waveform_on
+ours src/vectorscope.c TAKEN_OVER|\bgain\b|vectorscope_gain_now
+ours src/menu.c config_dirty = 0|pickbox_string|ICON_ML_CINE
+ours src/ico.c 's'
+ours src/bmp.c COLOR_FALSE
+#
+# "inlined FILE FUNCTION": a function of a header that the compiler copies into each place that calls it (always_inline): its copies are added up
+inlined modules/cine/src/menu/cine_dialog.h live_dial_direction
+inlined modules/cine/src/cine_pointer.h cine_pointer_is_valid
+#
+# "not FILE FUNCTION reason": what a PC cannot reach. FUNCTION *: the whole file
+not modules/cine/src/cine_hooks_driver.c hook_display_path assembler for the camera's processor
+not modules/cine/src/cine_hooks_driver.c hook_level_unit assembler for the camera's processor
+not modules/cine/src/cine_hooks_driver.c hook_draw_frames assembler for the camera's processor
+not modules/cine/src/cine_core.c * asks the camera's processor; compiled.py looks into the finished module for it
+not modules/cine/src/menu/cine_menu_canon_api.c cine_hook_menu_text assembler for the camera's processor
+not modules/cine/src/menu/cine_menu_canon_api.c cine_hook_menu_start assembler for the camera's processor
+not modules/cine/src/menu/cine_menu.c opens_14 the page with the values of a long list has no row with a list, so Canon never gets this function
+not modules/cine/src/menu/cine_menu.c closes_14 the page with the values of a long list has no row with a list, so Canon never gets this function
+not src/ico.c * only data; test_ml_ico.cc looks at it
+not src/bmp.c * only data; test_ml_bmp.cc looks at it
+not src/menu.c menu_init the start of the menu with its task; changed is one line that gives the page Cine its icon
+not src/zebra.c livev_hipriority_task runs for ever; changed is only who decides whether the older histogram and false color are there
