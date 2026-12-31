@@ -1,0 +1,123 @@
+# The unit tests of the module Cine on a PC, and whether the camera's program and the module still build. Nothing here needs a camera.
+# The self-test, which runs in the camera (page Debug, "Cine self-test"), is not part of it.
+#   changes  finds out what the change needs
+#   tests    unit tests of the module on the PC, and how much of the code they reach. They are in modules/cine/tests, in folders with the names of those in modules/cine/src, one or more for
+#            each source of the module, with GoogleTest and GoogleMock. modules/cine/tests/README.md says how to run them
+#   build    builds autoexec.bin and the module for each camera, once with all parts and once with as few as possible, and checks
+#            that the camera's program has every function that the module calls. Nothing is uploaded, no release is made
+# It starts by hand: page Actions, "Cine unit tests and build", "Run workflow". In your own fork too, once this file is on its default branch and Actions are on there.
+# To let it run for each pull request by itself too, take away the "# " in front of pull_request below. It then compares with the base of the request.
+name: Cine unit tests and build
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Branch or commit to compare with: only what changed since then is tested and built. Empty: everything'
+        required: false
+        default: ''
+  # pull_request:
+
+# What a change needs, modules/cine/tests/scripts/delta.py finds out from the compiler. The summary of the run says what runs, what does not, and why.
+# The same on your own PC: make -C modules/cine/tests delta BASE=origin/main
+
+# A newer run for the same branch or request ends the older one
+concurrency:
+  group: cine-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: What the change needs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.delta.outputs.base }}         # as a commit: a branch could move on before the next job
+      tests: ${{ steps.delta.outputs.tests }}
+      build: ${{ steps.delta.outputs.build }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0              # to see what has changed
+          persist-credentials: false
+      - name: What the change needs
+        id: delta
+        shell: bash
+        env:
+          BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python3 modules/cine/tests/scripts/delta.py --base "$BASE" --list --answers "$GITHUB_OUTPUT" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "${failed:-0}"
+
+  # Both run also when the first job has failed, because a job that is left out counts as passed
+  tests:
+    name: Unit tests
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.tests == 'yes') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0              # to see what has changed
+          persist-credentials: false
+      - name: Install GoogleTest and GoogleMock
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtest-dev libgmock-dev
+      - name: Tests that the change needs, and their coverage
+        shell: bash
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python3 modules/cine/tests/scripts/delta.py --base "$BASE" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "${failed:-0}"
+
+  build:
+    name: Build for the camera
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.build == 'yes') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install the compiler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi python3-docutils
+      - name: Build the camera's program and the module, with all its parts and without those that can be left out, for each camera that the module has a file for
+        shell: bash
+        run: |
+          # modules/cine/tests/Makefile reads them, for the tests too: the file, the camera, the firmware
+          cameras="$(make --no-print-directory -s -C modules/cine/tests cameras)"
+          names="$(mktemp -d)"
+          while read -r header camera firmware <&3; do
+            echo "::group::$camera.$firmware"
+            make -C "platform/$camera.$firmware" clean
+            # not the zip file: all other modules would have to be built for it
+            make -C "platform/$camera.$firmware" -j"$(nproc)" build/autoexec.bin "build/${camera}_$firmware.sym"
+            echo "::endgroup::"
+            echo "$camera.$firmware: the program builds" | tee -a "$GITHUB_STEP_SUMMARY"
+            awk '{ print $2 }' "platform/$camera.$firmware/build/${camera}_$firmware.sym" | sort -u > "$names/there"
+            for part in y n; do
+              # the Memory Check stays where nobody has seen yet that the memory of the diagrams is left alone
+              memory=$part; grep -q "define CINE_MEMORY_PROVEN" "modules/cine/src/$header" || memory=y
+              parts="CONFIG_CINE_SELFTEST=$part CONFIG_CINE_MENU=$part CONFIG_CINE_MEMORY_CHECK=$memory"
+              echo "::group::module for $camera.$firmware, $parts"
+              make -C modules/cine clean
+              make -C modules/cine -j"$(nproc)" $parts CFLAGS_CAMERA="-DCINE_CAMERA_FILE=\\\"$header\\\""
+              echo "::endgroup::"
+              # what the module calls has to be in the program, or the camera refuses to load it
+              sort -u modules/cine/build/cine.dep > "$names/called"
+              if [ ! -s "$names/there" ] || [ ! -s "$names/called" ]; then echo "The list of names of the program or of the module is empty"; exit 1; fi
+              comm -23 "$names/called" "$names/there" > "$names/missing"
+              if [ -s "$names/missing" ]; then echo "The program for $camera.$firmware does not have:" $(cat "$names/missing"); exit 1; fi
+              python3 modules/cine/tests/scripts/compiled.py modules/cine/build/cine.mo
+              echo "$camera.$firmware: the module builds with $parts, and the program has all that it calls" | tee -a "$GITHUB_STEP_SUMMARY"
+            done
+          done 3<<< "$cameras"
