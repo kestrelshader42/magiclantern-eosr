@@ -21,6 +21,11 @@ extern struct semaphore *RPC_sem;
 // shouldn't be used.
 int request_RPC(struct RPC_args *args);
 
+// These two never wait, for callers that have interrupts off
+#define RPC_BUSY 1
+int request_RPC_now(struct RPC_args *args);
+void repeat_RPC(void);
+
 #endif // CONFIG_DIGIC_78X && CONFIG_DUAL_CORE
 
 #endif //_dryos_rpc_h_

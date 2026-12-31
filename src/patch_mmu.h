@@ -69,6 +69,14 @@ extern struct mmu_release_stats mmu_release_stats;
 // done (apply_patches calls it for each patch before the batch).
 int mmu_remap_rom_page(uint32_t addr);
 
+// The same, but it refuses with E_PATCH_CPU1_SUSPEND_FAIL when cpu1 does not come in
+// time, where the one above waits without an end. The caller can try again later.
+int mmu_try_remap_rom_page(uint32_t addr);
+
+// Like apply_patches(), but cpu1 waits until all of them are in: for patches that only
+// make sense together, such as the two words of a hook. 4 bytes each, on remapped pages.
+int apply_patches_together(struct patch *patches, uint32_t count);
+
 // Longest interrupts-off section of a ROM patch since boot, in us.
 extern uint32_t mmu_patch_max_irqoff_us;
 
