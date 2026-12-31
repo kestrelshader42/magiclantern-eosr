@@ -123,97 +123,144 @@ void info_led_blink(int times, int delay_on, int delay_off)
     }
 }
 
-#ifdef CONFIG_DIGIC_8X
-// This func is used when backing up ROM from Debug menu.
-//
-// These cams seem to disallow reads from ROM when using FIO_WriteFile().
-// The check is explicit.  See "buf is ROM addr" string.
-// Reason is unknown.  Possibly DMA related, these ranges might not be
-// accessible to DMA on these cams?  Untested guess.
-static void chunk_save(FILE *f, uint32_t src_addr, int chunk_size, int chunk_count, int y)
+/* Debug > Dump ROM and RAM: ROM0, ROM1 and 256 MB of RAM to ML/LOGS, one file each.
+ * Read only: the only writes are these new files (a file of the same name
+ * from an earlier dump is replaced). It starts only if the card has room for
+ * all of them plus DUMP_FREE_MARGIN (unchecked until Canon's properties have
+ * come), and it stops at the first file that can't be created or written in
+ * full. The menu's bottom line shows how far it is. */
+#define DUMP_FREE_MARGIN (16 << 20)
+#define DUMP_CHUNK_SIZE 0x200000                /* DIGIC 8 / X: the RAM buffer each piece goes through, */
+#define DUMP_CHUNK_MIN 0x10000                  /* or a smaller one, down to this */
+#define DUMP_RAM4_SIZE 0x10000000               /* RAM4.BIN: 256 MB at 0x40000000 */
+
+/* the state of the last dump (also read by host tools: magiclantern.sym) */
+struct
 {
-    if (src_addr == 0)
-        return;
+    char status[48];            /* the menu's bottom line: a file and its MB, done, or why it stopped */
+    int running;
+    int files;                  /* files written in full */
+} dump_rom_state = { .status = "" };
 
-    char *buf = malloc(chunk_size);
-    if (buf == NULL)
-    {
-        bmp_printf(FONT_LARGE, 0, y, "Couldn't alloc for chunk save");
-        return;
-    }
-
-    for (int i = 0; i < chunk_count; i++)
-    {
-        bmp_printf(FONT_LARGE, 0, y, "chunk: %d", i);
-        memcpy(buf, (uint32_t *)(src_addr + chunk_size * i), chunk_size);
-        sync_caches();
-        FIO_WriteFile(f, buf, chunk_size);
-    }
-    free(buf);
-    buf = NULL;
+static void dump_status(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(dump_rom_state.status, sizeof(dump_rom_state.status), fmt, ap);
+    va_end(ap);
+    bmp_printf(FONT_LARGE, 0, 100, "%s                ", dump_rom_state.status);
 }
+
+static const char *dump_basename(const char *name)
+{
+    const char *b = name;
+    for (const char *p = name; *p; p++)
+        if (*p == '/')
+            b = p + 1;
+    return b;
+}
+
+/* size bytes at addr to a new file name. DIGIC 8 / X through a RAM buffer:
+ * these cams can't FIO_WriteFile() straight from ROM (an explicit check, see
+ * the "buf is ROM addr" string; maybe the ROM is out of the DMA's reach). The
+ * others straight from memory. 1 = all of it written, 0 = failed */
+static int dump_mem_to_file(const char *name, uint32_t addr, uint32_t size)
+{
+    FILE *f = FIO_CreateFile(name);
+    if (!f)
+    {
+        dump_status("%s: can't create", dump_basename(name));
+        return 0;
+    }
+    int ok = 1;
+    const char *why = "write failed";
+#ifdef CONFIG_DIGIC_8X
+    uint32_t chunk = MIN(DUMP_CHUNK_SIZE, size);
+    char *buf = malloc(chunk);
+    while (!buf && chunk > DUMP_CHUNK_MIN)      /* the R6 often has no 2 MB in one piece */
+    {
+        chunk /= 2;
+        buf = malloc(chunk);
+    }
+    if (!buf)
+    {
+        why = "no buffer";
+        ok = 0;
+    }
+    for (uint32_t pos = 0; ok && pos < size; pos += chunk)
+    {
+        uint32_t n = MIN(chunk, size - pos);
+        dump_status("%s %d/%d MB", dump_basename(name), pos >> 20, size >> 20);
+        memcpy(buf, (const void *)(addr + pos), n);
+        ok = FIO_WriteFile(f, buf, n) == (int) n;
+    }
+    if (buf)
+        free(buf);
+#else
+    dump_status("%s %d MB", dump_basename(name), size >> 20);
+    ok = FIO_WriteFile(f, (void *) addr, size) == (int) size;
 #endif
+    FIO_CloseFile(f);
+    if (!ok)
+        dump_status("%s: %s", dump_basename(name), why);
+    return ok;
+}
+
+/* the ROMs, in this order */
+static const struct { const char *name; uint32_t addr; uint32_t size; } dump_roms[] = {
+#if defined(ROM0_SIZE) && (ROM0_SIZE != 0)      /* Digic 6 doesn't have ROM0 */
+    { "ML/LOGS/ROM0.BIN", ROM0_ADDR, ROM0_SIZE },
+#endif
+#if defined(ROM1_SIZE) && (ROM1_SIZE != 0)
+    { "ML/LOGS/ROM1.BIN", ROM1_ADDR, ROM1_SIZE },
+#endif
+};
 
 static void dump_rom_task(void* priv, int unused)
 {
+    if (dump_rom_state.running)
+        return;
+    dump_rom_state.running = 1;
+    dump_rom_state.files = 0;
+    dump_status("Starting");
     msleep(200);
-    FILE * f = NULL;
 
-// Digic 6 doesn't have ROM0
-#if defined(ROM0_SIZE) && (ROM0_SIZE != 0)
-    // this skips D6 by default, which we've never seen with ROM0
-    f = FIO_CreateFile("ML/LOGS/ROM0.BIN");
-    if (f)
+    uint64_t need = DUMP_RAM4_SIZE + DUMP_FREE_MARGIN;
+    for (unsigned i = 0; i < COUNT(dump_roms); i++)
+        need += dump_roms[i].size;
+    /* no free-space property received yet (cluster_size 0): no check */
+    struct card_info * card = get_ml_card();
+    int64_t space = card->cluster_size ? (int64_t) get_free_space_32k(card) * 32768 : -1;
+    if (space >= 0 && (uint64_t) space < need)
     {
-        bmp_printf(FONT_LARGE, 0, 100, "Writing ROM0");
-
-        #ifdef CONFIG_DIGIC_8X // these can't FIO_WriteFile() direct from ROM
-        const int chunk_count = 32;
-        const int chunk_size = ROM0_SIZE / chunk_count;
-        if (chunk_size * chunk_count != ROM0_SIZE) // didn't divide cleanly by chunk_count
-        {
-            bmp_printf(FONT_LARGE, 0, 130, "Err, unexpected ROM size: %d", ROM0_SIZE);
-            return;
-        }
-        chunk_save(f, ROM0_ADDR, chunk_size, chunk_count, 130);
-
-        #else // pre-D8 cams can write direct from ROM
-        FIO_WriteFile(f, (void*)ROM0_ADDR, ROM0_SIZE);
-        #endif
-
-        FIO_CloseFile(f);
-        bmp_printf(FONT_LARGE, 0, 160, "ROM0 done");
+        dump_status("Card: %d MB free, %d needed", (int)(space >> 20), (int)(need >> 20));
+        goto end;
     }
-    msleep(200);
-#endif
 
-#if defined(ROM1_SIZE) && (ROM1_SIZE != 0)
-    f = FIO_CreateFile("ML/LOGS/ROM1.BIN");
-    if (f)
+    for (unsigned i = 0; i < COUNT(dump_roms); i++)
     {
-        bmp_printf(FONT_LARGE, 0, 190, "Writing ROM1");
-
-        #ifdef CONFIG_DIGIC_8X
-        const int chunk_count = 32;
-        const int chunk_size = ROM1_SIZE / chunk_count;
-        if (chunk_size * chunk_count != ROM1_SIZE) // didn't divide cleanly by chunk_count
-        {
-            bmp_printf(FONT_LARGE, 0, 220, "Err, unexpected ROM size: %d", ROM1_SIZE);
-            return;
-        }
-        chunk_save(f, ROM1_ADDR, chunk_size, chunk_count, 220);
-
-        #else // pre-D8 cams can write direct from ROM
-        FIO_WriteFile(f, (void*)ROM1_ADDR, ROM1_SIZE);
-        #endif
-
-        FIO_CloseFile(f);
-        bmp_printf(FONT_LARGE, 0, 250, "ROM1 done");
+        if (!dump_mem_to_file(dump_roms[i].name, dump_roms[i].addr, dump_roms[i].size))
+            goto end;
+        dump_rom_state.files++;
+        msleep(200);
     }
-    msleep(200);
-#endif
+    dump_status("RAM4.BIN %d MB", DUMP_RAM4_SIZE >> 20);
+    if (!dump_big_seg(4, "ML/LOGS/RAM4.BIN"))
+    {
+        dump_status("RAM4.BIN: write failed");  /* or not created */
+        goto end;
+    }
+    dump_rom_state.files++;
+    dump_status("Done, %d files", dump_rom_state.files);
+end:
+    dump_rom_state.running = 0;
+}
 
-    dump_big_seg(4, "ML/LOGS/RAM4.BIN");
+static MENU_UPDATE_FUNC(dump_rom_update)
+{
+    /* in the bottom line: as the entry's value it would take the place of its name */
+    if (dump_rom_state.status[0])
+        MENU_SET_WARNING(MENU_WARN_INFO, "%s", dump_rom_state.status);
 }
 
 static void dump_img_task(void* priv, int unused)
@@ -1764,13 +1811,15 @@ static struct menu_entry debug_menus[] = {
         .name        = "Dump ROM and RAM",
         .priv        = dump_rom_task,
         .select      = run_in_separate_task,
+        .update      = dump_rom_update,
     #if defined(CONFIG_DIGIC_45)
-        .help = "ROM0.BIN:F0000000, ROM1.BIN:F8000000, RAM4.BIN"
+        .help = "ROM0.BIN:F0000000, ROM1.BIN:F8000000, RAM4.BIN",
     #elif defined(CONFIG_DIGIC_6)
-        .help = "ROM0.BIN:      NA, ROM1.BIN:FE000000, RAM4.BIN"
+        .help = "ROM0.BIN:      NA, ROM1.BIN:FE000000, RAM4.BIN",
     #elif defined(CONFIG_DIGIC_78X)
-        .help = "ROM0.BIN:E0000000, ROM1.BIN:F0000000, RAM4.BIN"
+        .help = "ROM0.BIN:E0000000, ROM1.BIN:F0000000, RAM4.BIN",
     #endif
+        .help2 = "Read only, to ML/LOGS. Starts only if the card has room.",
     },
     {
         .name        = "Dump image buffers",

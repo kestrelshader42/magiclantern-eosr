@@ -180,8 +180,8 @@ void _card_tweaks();
 /* dump anything from RAM to a file */
 void save_mem_to_file(void *start, uint32_t size, char *filename);
 
-/* dump 0x10000000 bytes (256MB) from 0x10000000 * k */
-void dump_big_seg(int k, char* filename);
+/* dump 0x10000000 bytes (256MB) from 0x10000000 * k; 1 = all written, 0 = failed */
+int dump_big_seg(int k, char* filename);
 
 size_t read_file( const char * filename, void * buf, size_t size);
 

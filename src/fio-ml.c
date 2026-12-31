@@ -868,22 +868,27 @@ void save_mem_to_file(void *start, uint32_t size, char *filename)
 // This name is bad, should probably be something like
 // save_256MB_mem_to_file(), and take a start address, not
 // an index for no apparent reason.
-void dump_big_seg(int k, char* filename)
+// 1 = all 256 MB written, 0 = the file not created or a write short (the rest
+// not written)
+int dump_big_seg(int k, char* filename)
 {
     DEBUG();
+    int ok = 0;
     FILE* f = FIO_CreateFile(filename);
     if (f)
     {
-        for (int i = 0; i < 16; i++)
+        ok = 1;
+        for (int i = 0; ok && i < 16; i++)
         {
             DEBUG();
             uint32_t start = (k << 28 | i << 24);
             bmp_printf(FONT_LARGE, 50, 50, "Saving %8x...", start);
-            FIO_WriteFile( f, (const void *) start, 0x1000000 );
+            ok = FIO_WriteFile( f, (const void *) start, 0x1000000 ) == 0x1000000;
         }
         FIO_CloseFile(f);
     }
     DEBUG();
+    return ok;
 }
 
 
