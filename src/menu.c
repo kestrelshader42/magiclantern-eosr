@@ -125,7 +125,7 @@ static int menu_global_draw(void)
     return !lv && menu_shown && menu_opened_in_lv && (get_global_draw_setting() & 1);
 }
 static int menu_lv_transparent_mode; // for ISO, kelvin...
-static int config_dirty = 0;
+int config_dirty = 0; /* a module that changes a setting by itself sets it too */
 
 static int menu_flags_save_dirty = 0;
 static int menu_flags_load_dirty = 1;
