@@ -231,6 +231,7 @@ void let_pass(int us) { for (const uint64_t end = now_us + us; now_us < end;) lo
 int number_of_patches(void) { return num_patches; }
 int third_page_is_remapped(void) { return table.phys_mem[2] != NULL; }
 void no_page_is_free(void) { runtime_pages[0] = NULL; }
+void mmu_setup_has_failed(void) { mmu_globals_initialised = 0; }
 int release_third_page(void) { return mmu_release_page(&table, 0, 2); }
 
 struct change { uint32_t address, old_value, new_value, size; };

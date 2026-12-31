@@ -1784,6 +1784,7 @@ static int restore_old_bytes(struct patch *p)
 // that it is there for the whole batch. Until then nothing may wait for it.
 // *stopped stays 0 when cpu1 isn't up yet, or stands still already.
 // E_PATCH_CPU1_SUSPEND_FAIL: it did not come in time, and nothing may be changed.
+// E_PATCH_MMU_NOT_INIT: a patch is in ROM, but the MMU setup failed at boot.
 int stop_cpu1_for_patches(const struct patch *patches, uint32_t count, uint32_t timeout_us, int *stopped)
 {
     if (!is_cpu1_ready)
@@ -1792,6 +1793,9 @@ int stop_cpu1_for_patches(const struct patch *patches, uint32_t count, uint32_t 
     int in_rom = 0;
     for (uint32_t c = 0; c < count; c++)
         in_rom |= IS_ROM_PTR((uint32_t)patches[c].addr) != 0;
+    // cpu1 would load tables that were never set up
+    if (in_rom && !mmu_globals_initialised)
+        return E_PATCH_MMU_NOT_INIT;
     if (cpu1_stop(timeout_us, in_rom) < 0)
         return E_PATCH_CPU1_SUSPEND_FAIL;
 
