@@ -142,6 +142,7 @@ int is_patch_still_applied(struct patch *patch);
 // Given an array of patch structs, and a count of elements in
 // said array, either apply all patches or none.
 // If any error is returned, no patches have been applied.
+// (Only with an E_UNPATCH_ error in it, a patch could not be taken back.)
 // If E_PATCH_OK is returned, all applied successfully.
 int apply_patches(struct patch *patches, uint32_t count);
 

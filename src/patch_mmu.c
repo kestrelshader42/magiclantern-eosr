@@ -670,6 +670,105 @@ static void init_mmu_globals(void)
 
 }
 
+// cpu1 stands still while cpu0 changes something. cpu0 does not wait without an end
+// for it: with interrupts off that would be a dead camera.
+//
+// It gets the number of the request, not a pointer into the stack of cpu0: a
+// request that cpu0 has given up can still reach cpu1 later. It finds another
+// number then, and goes on at once.
+#define CPU1_REPEAT_US 1000     // DryOS can drop a request without an error: ask again
+#define CPU1_TIMEOUT_US 20000   // it takes less than 30 us on 200D when nothing is in the way
+// For apply_patch() and mmu_remap_rom_page(), whose callers mostly don't try again:
+// so long that a cpu1 which is only late still gets there: CPU1_LONG_TIMEOUT_US.
+static volatile uint32_t cpu1_wanted;   // number of the request that is to stand still, 0: none
+static volatile uint32_t cpu1_stands;   // number of the request that does
+static volatile int cpu1_takes_tables;  // cpu1 loads the MMU tables again before it goes on
+
+// How often cpu0 has given up waiting for cpu1 since boot: a diagnostic, 0 is normal.
+uint32_t mmu_cpu1_timeouts = 0;
+
+static void cpu1_stand_still(void *number)
+{
+    uint32_t cpu_id = get_cpu_id();
+    if (cpu_id != 1)
+        return;
+
+    uint32_t old_int = cli();
+    if (cpu1_wanted == (uint32_t)number)
+    {
+        const int takes_tables = cpu1_takes_tables;
+        cpu1_stands = (uint32_t)number;
+        while (cpu1_wanted == (uint32_t)number)
+        {
+            asm("dsb 0xf");
+        }
+        // update TTBRs (this DryOS function also triggers TLBIALL)
+        if (takes_tables)
+            change_mmu_tables(global_mmu_conf.L1_table + MMU_L1_TABLE_SIZE - 0x100 + cpu_id * 0x80,
+                              global_mmu_conf.L1_table,
+                              cpu_id);
+        asm("dsb 0xf");
+        cpu1_stands = 0;
+    }
+    asm("dsb 0xf");
+    sei(old_int);
+}
+
+// With interrupts off on cpu0. 0: cpu1 stands still until cpu1_go_on(). Negative:
+// it did not come in time and runs on, so nothing may be changed.
+static int cpu1_stop(uint32_t timeout_us, int takes_tables)
+{
+    static uint32_t number;
+    static int given_up;    // an earlier request is still on its way, or DryOS has dropped it
+    number++;
+    struct RPC_args args =
+    {
+        .RPC_func = cpu1_stand_still,
+        .RPC_arg = (void *)number
+    };
+    const uint64_t start = get_us_clock();
+
+    int busy = 1;           // the request before this one can still be under way on cpu1
+    uint64_t asked = start;
+
+    cpu1_takes_tables = takes_tables;
+    cpu1_wanted = number;
+    asm("dsb 0xf");
+    while (cpu1_stands != number)
+    {
+        const uint64_t now = get_us_clock();
+        if (now - start > timeout_us)
+        {
+            cpu1_wanted = 0;
+            asm("dsb 0xf");
+            mmu_cpu1_timeouts++;
+            given_up |= !busy;
+            return -1;
+        }
+        if (busy && request_RPC_now(&args) != RPC_BUSY)
+        {
+            busy = given_up = 0;
+            asked = now;
+        }
+        else if ((!busy || given_up) && now - asked > CPU1_REPEAT_US)
+        {
+            repeat_RPC();
+            asked = get_us_clock();
+        }
+        asm("dsb 0xf");
+    }
+    return 0;
+}
+
+static void cpu1_go_on(void)
+{
+    cpu1_wanted = 0;
+    while (cpu1_stands != 0)
+    {
+        asm("dsb 0xf");
+    }
+}
+
 #if MMU_RUNTIME_PAGES_MAX > 0
 #include "tasks.h"
 extern void *_AllocateMemory(size_t size);
@@ -991,10 +1090,12 @@ static int mmu_release_page(struct mmu_L2_page_info *t, int ti, uint32_t j)
         return 0;
     }
 
-    struct busy_wait wait = { .waiting = 0, .wake = 0 };
     uint32_t local_is_cpu1_ready = is_cpu1_ready;
-    if (local_is_cpu1_ready)
-        wait_for_cpu1_busy_wait_update_mmu(&wait);
+    if (local_is_cpu1_ready && cpu1_stop(CPU1_TIMEOUT_US, 1) < 0)
+    {
+        sei(old_int);       // the page stays, and mmu_release_step() tries again
+        return 0;
+    }
 
     replace_rom_page(va, va, (uint32_t)t->L2_table, flags_rom);
     dcache_clean((uint32_t)t->L2_table, MMU_L2_TABLE_SIZE);
@@ -1030,7 +1131,7 @@ static int mmu_release_page(struct mmu_L2_page_info *t, int ti, uint32_t j)
 
     // cpu1 takes the tables (and flushes its TLB) before it runs again
     if (local_is_cpu1_ready)
-        wake_cpu1_busy_wait(&wait);
+        cpu1_go_on();
     uint32_t irqoff_us = (uint32_t)(get_us_clock() - t_cli);
     if (irqoff_us > mmu_release_stats.max_irqoff_us)
         mmu_release_stats.max_irqoff_us = irqoff_us;
@@ -1081,11 +1182,11 @@ void mmu_state_line(char *line, int size)
         if (runtime_used & (1ULL << k))
             used++;
     snprintf(line, size, "ROM patches: %d, boot pages %d/%d, runtime pages %d/%d, release mode %d, "
-             "released %d pages %d blocks (%d kept, irq off %d us)",
+             "released %d pages %d blocks (%d kept, irq off %d us), cpu1 timeouts %d",
              num_patches, boot_pages_used, global_mmu_conf.max_64k_pages_remapped,
              used, global_mmu_conf.runtime_64k_pages, mmu_release_mode,
              mmu_release_stats.pages_released, mmu_release_stats.blocks_freed,
-             mmu_release_stats.mismatches, mmu_release_stats.max_irqoff_us);
+             mmu_release_stats.mismatches, mmu_release_stats.max_irqoff_us, mmu_cpu1_timeouts);
 }
 
 // From a periodic task on cpu0 (tweak_task, through movtweak_step): at most
@@ -1219,6 +1320,20 @@ static int apply_early_patches(void)
     return 0;
 }
 
+// apply_patches() for the boot, where nobody could switch the feature on again
+// later: when cpu1 did not come in time, once more after a while. With a cpu1 that
+// never answers the five tries take 5 * 200 ms + 4 * 50 ms = 1.2 s.
+static int apply_boot_patches(struct patch *patches, uint32_t count)
+{
+    int err = apply_patches(patches, count);
+    for (int i = 0; i < 4 && (err & E_PATCH_CPU1_SUSPEND_FAIL); i++)
+    {
+        msleep(50);
+        err = apply_patches(patches, count);
+    }
+    return err;
+}
+
 // This applies compile-time specified patches, happening later than
 // apply_early_patches().  This is done via a task, and happens late enough
 // that we can use malloc and RPC, allowing us to patch on both cores.
@@ -1238,7 +1353,7 @@ int apply_normal_patches(void)
 
     if (COUNT(normal_data_patches))
     {
-        if (apply_patches(normal_data_patches, COUNT(normal_data_patches)))
+        if (apply_boot_patches(normal_data_patches, COUNT(normal_data_patches)))
             return -2;
     }
 
@@ -1254,7 +1369,7 @@ int apply_normal_patches(void)
                                          &code_hooks[8 * i]))
                 return -3;
         }
-        if (apply_patches(code_patches, COUNT(normal_code_patches)))
+        if (apply_boot_patches(code_patches, COUNT(normal_code_patches)))
             return -3;
     }
     return 0;
@@ -1405,7 +1520,10 @@ uint32_t mmu_patch_max_irqoff_us = 0;
 // This is used by apply_patch() after it decides what kind
 // of memory is at the address, since on D78X we want to use
 // different routes for RAM and ROM changes.
-static int patch_memory_rom(struct patch *patch)
+//
+// When cpu1 does not come within timeout_us, nothing is changed and
+// E_PATCH_CPU1_SUSPEND_FAIL comes back.
+static int patch_memory_rom(struct patch *patch, uint32_t timeout_us)
 {
     uint32_t cpu_id = get_cpu_id();
     if (cpu_id != 0)
@@ -1423,19 +1541,16 @@ static int patch_memory_rom(struct patch *patch)
     uint32_t old_int = cli();
     uint64_t t_cli = get_us_clock();
 
-    // cpu0 waits for cpu1 to be in the wait loop
-    struct busy_wait wait =
-    {
-        .waiting = 0,
-        .wake = 0
-    };
-
+    // cpu0 waits for cpu1 to be in the wait loop.
     // If cpu1 isn't up yet, we don't trigger an MMU table update.
     // Caller is responsible for getting it to run an update
     // if you need to patch cpu0 very early.
     uint32_t local_is_cpu1_ready = is_cpu1_ready;
-    if (local_is_cpu1_ready)
-        wait_for_cpu1_busy_wait_update_mmu(&wait);
+    if (local_is_cpu1_ready && cpu1_stop(timeout_us, 1) < 0)
+    {
+        sei(old_int);
+        return E_PATCH_CPU1_SUSPEND_FAIL;
+    }
 
     // cpu0 cli, update ttbrs, wake cpu1, sei
 
@@ -1456,7 +1571,7 @@ static int patch_memory_rom(struct patch *patch)
 
     // cpu0 wakes cpu1, which updates ttbrs, sei
     if (local_is_cpu1_ready)
-        wake_cpu1_busy_wait(&wait);
+        cpu1_go_on();
     uint32_t irqoff_us = (uint32_t)(get_us_clock() - t_cli);
     if (irqoff_us > mmu_patch_max_irqoff_us)
         mmu_patch_max_irqoff_us = irqoff_us;
@@ -1481,15 +1596,12 @@ static int patch_memory_ram(struct patch *patch)
 
     uint32_t old_int = cli();
     // cpu0 waits for cpu1 to be in the wait loop
-    struct busy_wait wait =
-    {
-        .waiting = 0,
-        .wake = 0
-    };
-
     uint32_t local_is_cpu1_ready = is_cpu1_ready;
-    if (local_is_cpu1_ready)
-        wait_for_cpu1_busy_wait(&wait);
+    if (local_is_cpu1_ready && cpu1_stop(CPU1_LONG_TIMEOUT_US, 0) < 0)
+    {
+        sei(old_int);
+        return E_PATCH_CPU1_SUSPEND_FAIL;
+    }
 
     // cpu0 patch ram, wake cpu1, sei
 
@@ -1508,7 +1620,7 @@ static int patch_memory_ram(struct patch *patch)
 
     // cpu0 wakes cpu1
     if (local_is_cpu1_ready)
-        wake_cpu1_busy_wait(&wait);
+        cpu1_go_on();
     sei(old_int);
 
     // SJE TODO we could be more selective about the cache flush,
@@ -1538,7 +1650,7 @@ int apply_patch(struct patch *patch)
     // Many ARM systems use TCM, and in any case, it's better to directly edit RAM.
 
     if (IS_ROM_PTR((uint32_t)patch->addr))
-        return patch_memory_rom(patch);
+        return patch_memory_rom(patch, CPU1_LONG_TIMEOUT_US);
     else
         return patch_memory_ram(patch);
 }
@@ -1593,7 +1705,7 @@ static uint8_t *find_phys_mem(uint32_t virtual_addr)
 // whole batch (apply_patches), so that each page costs one short section
 // of its own instead of adding up in one long one. Returns 0 if the page
 // is (now) remapped, or the patch error.
-int mmu_remap_rom_page(uint32_t addr)
+static int remap_rom_page(uint32_t addr, uint32_t timeout_us)
 {
     if (!IS_ROM_PTR(addr))
         return 0;
@@ -1611,7 +1723,129 @@ int mmu_remap_rom_page(uint32_t addr)
         .size = 4,
         .description = "remap",
     };
-    return patch_memory_rom(&p);
+    return patch_memory_rom(&p, timeout_us);
+}
+
+int mmu_remap_rom_page(uint32_t addr)
+{
+    return remap_rom_page(addr, CPU1_LONG_TIMEOUT_US);
+}
+
+int mmu_try_remap_rom_page(uint32_t addr)
+{
+    return remap_rom_page(addr, CPU1_TIMEOUT_US);
+}
+
+// Patches that only make sense together, such as the two words of a hook: cpu1
+// waits from before the first one until after the last, and interrupts are off on
+// cpu0, so nobody ever runs half of them. All go in, or none. Only on cpu0, for
+// patches of 4 bytes whose pages are remapped already (mmu_remap_rom_page).
+// E_PATCH_CPU1_SUSPEND_FAIL: cpu1 did not come in time. Nothing is changed, and
+// the caller can try again later. The same as apply_patches(), without the pages,
+// without a message, and with a short wait.
+int apply_patches_together(struct patch *patches, uint32_t count)
+{
+    for (uint32_t c = 0; c < count; c++)
+        if (patches[c].size != 4 || find_phys_mem((uint32_t)patches[c].addr) == NULL)
+            return E_PATCH_MALFORMED;
+    uint32_t bad;
+    return apply_patch_batch(patches, count, CPU1_TIMEOUT_US, &bad);
+}
+
+// Writes the old bytes of a patch over the RAM version. The patch stays in
+// patches_global, with its backup.
+static int restore_old_bytes(struct patch *p)
+{
+    if (!is_patch_still_applied(p))
+        return E_UNPATCH_OVERWRITTEN;
+
+    // find backing ram addr for VA
+    uint8_t *phys_mem = find_phys_mem((uint32_t)p->addr);
+    if (phys_mem == NULL)
+    {
+        // This addr is not patched.  Shouldn't happen, since
+        // to get here we have to find it in patches_global
+        return E_UNPATCH_NOT_PATCHED;
+    }
+
+    // size < 4 can't happen, patch system doesn't allow these to be applied
+    if (p->size > 4)
+        memcpy(phys_mem, p->old_values, p->size);
+    else
+        *(uint32_t *)(phys_mem) = p->old_value;
+
+    dcache_clean((uint32_t)phys_mem, p->size);
+    dcache_clean_multicore((uint32_t)phys_mem, p->size);
+    icache_invalidate((uint32_t)phys_mem, p->size);
+    return E_UNPATCH_OK;
+}
+
+// For apply_patches(): cpu1 stands still until let_cpu1_go_on_after_patches(), so
+// that it is there for the whole batch. Until then nothing may wait for it.
+// *stopped stays 0 when cpu1 isn't up yet, or stands still already.
+// E_PATCH_CPU1_SUSPEND_FAIL: it did not come in time, and nothing may be changed.
+int stop_cpu1_for_patches(const struct patch *patches, uint32_t count, uint32_t timeout_us, int *stopped)
+{
+    if (!is_cpu1_ready)
+        return E_PATCH_OK;
+
+    int in_rom = 0;
+    for (uint32_t c = 0; c < count; c++)
+        in_rom |= IS_ROM_PTR((uint32_t)patches[c].addr) != 0;
+    if (cpu1_stop(timeout_us, in_rom) < 0)
+        return E_PATCH_CPU1_SUSPEND_FAIL;
+
+    // It waits already: the single patches must not ask it once more. Nobody
+    // else can read this now.
+    is_cpu1_ready = 0;
+    *stopped = 1;
+    return E_PATCH_OK;
+}
+
+void let_cpu1_go_on_after_patches(void)
+{
+    is_cpu1_ready = 1;
+    cpu1_go_on();
+}
+
+// The way back of apply_patches(), when a patch of the batch was refused: takes back
+// what is in, from number "first" of patches_global on, the newest first. cpu1 still
+// stands still, so it never runs half of a hook that is being taken back.
+//
+// A patch that cannot be taken back stays in the list, and its error comes back.
+// The others, up to number "prepared", are only marked: forget_patches() ends it.
+int take_back_patches(int first, int prepared)
+{
+    int err = E_UNPATCH_OK;
+    for (int i = prepared - 1; i >= first; i--)
+    {
+        const int refused = i < num_patches ? restore_old_bytes(&patches_global[i]) : E_UNPATCH_OK;
+        if (!refused)
+            patches_global[i].addr = NULL;
+        err |= refused;
+    }
+    return err;
+}
+
+// After take_back_patches(): they leave the list. Their memory comes back as a list,
+// each block begins with the address of the next: free() can wait for cpu1.
+void *forget_patches(int first, int prepared)
+{
+    void *memory = NULL;
+    int left = first;
+    for (int i = first; i < prepared; i++)
+    {
+        struct patch *p = &patches_global[i];
+        if (p->addr)
+            patches_global[left++] = *p;
+        else if (p->size > 4)
+        {
+            *(void **)p->new_values = memory;
+            memory = p->new_values;
+        }
+    }
+    num_patches = left;
+    return memory;
 }
 
 // Undo the patching done by one of the above calls.
@@ -1655,41 +1889,16 @@ int _unpatch_memory(uint32_t _addr)
         goto end;
     }
 
-    if (!is_patch_still_applied(p))
-    {
-        err = E_UNPATCH_OVERWRITTEN;
+    err = restore_old_bytes(p);
+    if (err)
         goto end;
-    }
-
-    // find backing ram addr for VA
-    uint8_t *phys_mem = find_phys_mem(_addr);
-    if (phys_mem == NULL)
-    {
-        // This addr is not patched.  Shouldn't happen, since
-        // to get here we have to find it in patches_global
-        err = E_UNPATCH_NOT_PATCHED;
-        goto end;
-    }
 
     if (p->size > 4)
     {
-        memcpy(phys_mem, p->old_values, p->size);
         free(p->new_values);
         p->new_values = NULL;
         p->old_values = NULL;
     }
-    else if (p->size == 4)
-    {
-        *(uint32_t *)(phys_mem) = p->old_value;
-    }
-    else
-    {
-        // size < 4 shouldn't happen, patch system shouldn't allow these to be applied
-        err = E_PATCH_TOO_SMALL;
-    }
-    dcache_clean((uint32_t)phys_mem, p->size);
-    dcache_clean_multicore((uint32_t)phys_mem, p->size);
-    icache_invalidate((uint32_t)phys_mem, p->size);
 
     // remove from our data structure (shift the other array items)
     for (i = i + 1; i < num_patches; i++)

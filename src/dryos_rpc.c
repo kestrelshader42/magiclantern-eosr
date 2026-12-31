@@ -22,11 +22,23 @@
 // checking the return value from request_RPC()).
 struct semaphore *RPC_sem; // initialised in boot_pre_init_task()
 
+// storage for RPC params must remain valid until cpu1 completes request,
+// don't trust the caller to do this.
+static struct RPC_args RPC_args = {0};
+
+extern int _request_RPC(void (*f)(void *), void *o);
+
 // this gets run by the other cpu
 static void do_RPC(void *args)
 {
     extern int clear_RPC_request(void);
     struct RPC_args *a = (struct RPC_args *)args;
+    if (a->RPC_func == 0)
+    {
+        // repeat_RPC() came just after the request was completed
+        clear_RPC_request();
+        return;
+    }
     a->RPC_func(a->RPC_arg);
     clear_RPC_request();
     a->RPC_func = 0;
@@ -45,21 +57,37 @@ static void do_RPC(void *args)
 // Notably, ARM calling convention will pack small structs into r0-r3.
 int request_RPC(struct RPC_args *args)
 {
-    extern int _request_RPC(void (*f)(void *), void *o);
-
     // we can only have one request in flight, cpu0 takes sem
     int sem_res = take_semaphore(RPC_sem, 0);
     if (sem_res != 0)
         return -1;
 
-    // storage for RPC params must remain valid until cpu1 completes request,
-    // don't trust the caller to do this.
-    static struct RPC_args RPC_args = {0};
     RPC_args.RPC_func = args->RPC_func;
     RPC_args.RPC_arg = args->RPC_arg;
 
     int status = _request_RPC(do_RPC, (void *)&RPC_args);
     return status;
+}
+
+// The same for a caller that has interrupts off and must not wait for the
+// semaphore: returns RPC_BUSY, and does nothing, while a request is in flight.
+int request_RPC_now(struct RPC_args *args)
+{
+    if (take_semaphore_now(RPC_sem) != 0)
+        return RPC_BUSY;
+
+    // the function last: a repeated request can be on its way still, see do_RPC()
+    RPC_args.RPC_arg = args->RPC_arg;
+    __atomic_store_n(&RPC_args.RPC_func, args->RPC_func, __ATOMIC_SEQ_CST);
+    return _request_RPC(do_RPC, (void *)&RPC_args);
+}
+
+// Sends the request in flight once more. DryOS has one slot for requests, and
+// drops a new one, returning 0, while an earlier one (Canon's, too) is still in
+// it. If ours did get through, the slot is ours and nothing happens.
+void repeat_RPC(void)
+{
+    _request_RPC(do_RPC, (void *)&RPC_args);
 }
 
 #endif // CONFIG_DIGIC_78X && CONFIG_RPC
