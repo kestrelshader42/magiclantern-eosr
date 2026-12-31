@@ -17,7 +17,7 @@ OTHER_PAGE, THIRD_PAGE = ROM + 0x10000, ROM + 0x20000   # the third one is not r
 NEVER = 2**64 - 1
 
 OK, ALREADY, TOO_MANY, OTHER_VALUE, CPU1, MALFORMED = 0, 0x2, 0x4, 0x8, 0x200, 0x2000   # E_PATCH_ in src/patch.h
-WRONG_CORE = 0x80
+WRONG_CORE, NOT_INIT = 0x80, 0x400
 OVERWRITTEN = 0x20000   # E_UNPATCH_ there
 SHORT_US, LONG_US = 20_000, 200_000
 
@@ -246,6 +246,16 @@ class TakingBack(TwoCores):
         self.set("core", 0)
         self.assertEqual(self.get("requests"), 0)
         self.assertEqual(self.camera.number_of_patches(), 0)
+
+    def test_when_the_mmu_setup_failed_a_patch_in_rom_is_refused_before_a_core_stops(self):
+        """The second core would load tables that were never set up. A patch in RAM needs none."""
+        self.camera.mmu_setup_has_failed()
+        self.assertEqual(self.apply(FIRST, WORD_IN_RAM), NOT_INIT)
+        self.assertEqual(self.get("requests"), 0)
+        self.assertEqual(self.camera.number_of_patches(), 0)
+        self.assertEqual(self.get("blocks"), 0)
+        self.assertEqual(self.apply(WORD_IN_RAM), OK)
+        self.assertEqual(self.get("tables_taken"), 0)
 
     def test_a_word_in_ram_that_the_second_core_changes_until_it_stops_is_refused(self):
         self.set("changes_ram", 1)
