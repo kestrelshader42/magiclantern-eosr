@@ -60,7 +60,8 @@ ML_MODULES = \
     alli \
     crmraw \
     gyrolog \
-    bleusb
+    bleusb \
+    cine_micro
 
 .PHONY: clean $(BUILD_DIR)
 

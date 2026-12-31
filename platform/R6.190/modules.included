@@ -6,6 +6,7 @@
 # crmraw: Canon RAW (.CRM) video with Canon's encoder
 # gyrolog: gyro, accelerometer and zoom next to each clip, for Gyroflow
 # bleusb: Bluetooth stays on with USB connected (phone GPS / remote while tethered)
+# cine_mic: the module cine_micro, a test: does the waveform unit of the chip work?
 file_man
 lua
 opengate
@@ -14,3 +15,4 @@ alli
 crmraw
 gyrolog
 bleusb
+cine_mic
