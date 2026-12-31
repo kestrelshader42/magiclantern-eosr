@@ -187,6 +187,8 @@ Only features the R6 does not have already are enabled. Every new option starts 
 
 **Spotmeter**, **False color**, **Waveform** and **Vectorscope** in the Overlay menu. They need Global Draw and Canon's clean INFO screen. They work in photo and movie mode, also while recording. In movie mode they cover the 16:9 image, and ML's bars sit in the black bands above and below it. For about 2 seconds after a photo/movie change they are not drawn. They don't draw under ML's own graphics (bars, the spotmeter box). In the viewfinder, ML draws on Canon's first INFO screen there (the one with only the exposure below the image); Canon's own info can still leave gaps in ML's bars.
 
+For filming, the module **cine** has a waveform, vectorscope, histogram, CIE diagram, false color and markers of its own: see [CINE.md](CINE.md).
+
 ### Cine: exposure and framing tools for movies
 
 - From the module **cine**. Load it in the **Modules** tab and restart: the page **Cine** is there. Its info screen (**Modules** tab, press **Q**) says what it has.

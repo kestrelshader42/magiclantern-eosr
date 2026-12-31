@@ -8,6 +8,7 @@ Back to the [main README](../../README.md).
 |---|---|
 | [INSTALL](INSTALL.md) | Boot flag, card flags (Windows and Linux), first start |
 | [USAGE](USAGE.md) | Buttons, every feature, updating |
+| [CINE](CINE.md) | Waveform, parade, vectorscope, histogram, CIE diagram, false color and markers for filming: reading them, setting them, testing them |
 | [GYROFLOW](GYROFLOW.md) | Gyro data for Gyroflow: on the camera, in Gyroflow, and how the gyrolog module works |
 | [TROUBLESHOOTING](TROUBLESHOOTING.md) | Hangs at power-on, Err 70, missing files, going back to stock |
 | [OVERHEAT](OVERHEAT.md) | How the R6 overheat protection and the 29:59 limit work, and what the heat timer changes |
