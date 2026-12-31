@@ -94,7 +94,7 @@ void rgba_buffer_clear(void);
 void canon_gui_repaint(void);
 #endif
 
-#define RGB_LUT_SIZE 81
+#define RGB_LUT_SIZE 87
 /* red with its own opacity (Movie Tweaks > Red frame opacity): cropmarks.c sets the alpha,
  * the colour schemes leave it alone */
 #define COLOR_REC_FRAME 80
@@ -387,6 +387,7 @@ void bmp_draw_rect_chamfer(int color, int x0, int y0, int w, int h, int a, int t
 
 #define COLOR_ALMOST_BLACK      0x26
 #define COLOR_ALMOST_WHITE      0x4F
+#define COLOR_FALSE             0x51 // six colors from dark to bright, for the key of false color (modules/cine). Only with FEATURE_VRAM_RGBA
 
 #define COLOR_GRAY(percent) (38 + (percent) * 41 / 100) // e.g. COLOR_GRAY(50) is 50% gray
 
@@ -584,6 +585,7 @@ int bfnt_ok(void);
 #define ICON_ML_MODULES -16
 #define ICON_ML_MODIFIED -17
 #define ICON_ML_GAMES -18
+#define ICON_ML_CINE -19
 
 #define ICON_ML_SUBMENU -100
 

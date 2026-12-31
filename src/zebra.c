@@ -54,6 +54,8 @@
 
 extern uint32_t ml_refresh_display_needed;
 
+struct overlay_takeover overlay_takeover = { -1, -1, -1, -1, -1, -1 };
+
 #if defined(FEATURE_RAW_HISTOGRAM) || defined(FEATURE_RAW_ZEBRAS) || defined(FEATURE_RAW_SPOTMETER)
 #define FEATURE_RAW_OVERLAYS
 #endif
@@ -167,10 +169,10 @@ static int show_lv_fps = 0; // for debugging
 
 #define WAVEFORM_WIDTH 180
 #define WAVEFORM_HEIGHT 120
-#define WAVEFORM_FACTOR (1 << waveform_size) // 1, 2 or 4
-#define WAVEFORM_OFFSET (waveform_size <= 1 ? 80 : 0)
+#define WAVEFORM_FACTOR (1 << TAKEN_OVER(waveform_size, waveform_size)) // 1, 2 or 4
+#define WAVEFORM_OFFSET (TAKEN_OVER(waveform_size, waveform_size) <= 1 ? 80 : 0)
 
-#define WAVEFORM_FULLSCREEN (waveform_draw && waveform_size == 2)
+#define WAVEFORM_FULLSCREEN (TAKEN_OVER(waveform, waveform_draw) && TAKEN_OVER(waveform_size, waveform_size) == 2)
 
 CONFIG_INT("lv.disp.profiles", disp_profiles_0, 0);
 
@@ -351,7 +353,7 @@ int histogram_or_small_waveform_enabled()
     (
         #ifdef FEATURE_HISTOGRAM
         (
-            (hist_draw) &&
+            (TAKEN_OVER_IN_LV(histogram, hist_draw)) &&
             #ifdef FEATURE_RAW_OVERLAYS
             !(RAW_HISTOBAR_ENABLED && can_use_raw_overlays_menu()) &&
             #endif
@@ -359,7 +361,7 @@ int histogram_or_small_waveform_enabled()
         )
         ||
         #endif
-        (waveform_draw && !waveform_size)
+        (TAKEN_OVER(waveform, waveform_draw) && !TAKEN_OVER(waveform_size, waveform_size))
     )
     && get_expsim(); 
 }
@@ -632,8 +634,8 @@ static inline void waveform_add_pixel(int x, int Y)
 static void
 hist_build()
 {
-    struct vram_info * lv = get_yuv422_vram();
-    uint32_t* buf = (uint32_t*)lv->vram;
+    struct vram_info * yuv = get_yuv422_vram();
+    uint32_t* buf = (uint32_t*)yuv->vram;
     if (!buf) return;
 
     int x,y;
@@ -643,14 +645,15 @@ hist_build()
     #endif
 
     #ifdef FEATURE_WAVEFORM
-    if (waveform_draw)
+    const int waveform_on = TAKEN_OVER(waveform, waveform_draw);
+    if (waveform_on)
     {
         waveform_init();
     }
     #endif
     
     #ifdef FEATURE_VECTORSCOPE
-    int vectorscope_draw = vectorscope_should_draw();
+    int vectorscope_draw = TAKEN_OVER(vectorscope, vectorscope_should_draw());
     
     if (vectorscope_draw)
     {
@@ -673,12 +676,12 @@ hist_build()
         ((hist_type == 1 ||    /* Use YUV RGB histogram if selected */
           hist_type == 2) &&   /* Fall back to YUV RGB if we can't use the RAW RGB histogram */
          !EXT_MONITOR_RCA);    /* However, we cannot use YUV RGB histogram on RCA monitors, because they use YUV411 instead of YUV422 */
-    const int hist_yuv = hist_draw && !histogram.is_raw;
+    const int hist_yuv = TAKEN_OVER_IN_LV(histogram, hist_draw) && !histogram.is_raw;
     #else
     const int hist_yuv = 0;
     #endif
     
-    if (!waveform_draw && !vectorscope_draw && !hist_yuv)
+    if (!TAKEN_OVER(waveform, waveform_draw) && !vectorscope_draw && !hist_yuv)
     {
         /* optimization: no YUV-based histogram/waveform/scope enabled
          * => no need to scan the entire image */
@@ -707,7 +710,7 @@ hist_build()
             #endif
             
             #ifdef FEATURE_WAVEFORM
-            if (waveform_draw) 
+            if (waveform_on)
             {
                 waveform_add_pixel(x, Y);
             }
@@ -3946,11 +3949,11 @@ void draw_histogram_and_waveform(int allow_play)
 #if defined(FEATURE_HISTOGRAM) || defined(FEATURE_WAVEFORM) || defined(FEATURE_VECTORSCOPE)
     if (0
     #if defined(FEATURE_HISTOGRAM)
-        || hist_draw
+        || TAKEN_OVER_IN_LV(histogram, hist_draw)
     #endif
-        || waveform_draw
+        || TAKEN_OVER(waveform, waveform_draw)
     #if defined(FEATURE_VECTORSCOPE)
-        || vectorscope_should_draw()
+        || TAKEN_OVER(vectorscope, vectorscope_should_draw())
     #endif
         )
     {
@@ -3968,7 +3971,7 @@ void draw_histogram_and_waveform(int allow_play)
 #endif
 
 #ifdef FEATURE_HISTOGRAM
-    if( hist_draw && !WAVEFORM_FULLSCREEN)
+    if( TAKEN_OVER_IN_LV(histogram, hist_draw) && !WAVEFORM_FULLSCREEN)
     {
         extern int console_visible;
         #ifdef CONFIG_4_3_SCREEN
@@ -3993,7 +3996,7 @@ void draw_histogram_and_waveform(int allow_play)
     if (is_zoom_mode_so_no_zebras()) return;
         
 #ifdef FEATURE_WAVEFORM
-    if (waveform_draw)
+    if (TAKEN_OVER(waveform, waveform_draw))
     {
         #ifdef CONFIG_4_3_SCREEN
         if (PLAY_OR_QR_MODE && WAVEFORM_FACTOR == 1)
@@ -4384,7 +4387,7 @@ livev_hipriority_task( void* unused )
             if (zebra_draw && raw_zebra_enable == 1) raw_needed = 1;        /* raw zebras: always */
             #endif
             #if defined(FEATURE_HISTOGRAM)
-            if (hist_draw && RAW_HISTOGRAM_ENABLED) raw_needed = 1;          /* raw hisogram (any kind) */
+            if (TAKEN_OVER_IN_LV(histogram, hist_draw) && RAW_HISTOGRAM_ENABLED) raw_needed = 1;          /* raw hisogram (any kind) */
             #endif
             if (spotmeter_draw && spotmeter_formula == 3) raw_needed = 1;   /* spotmeter, units: raw */
         }
@@ -4435,7 +4438,7 @@ livev_hipriority_task( void* unused )
             #endif
             
             #ifdef FEATURE_FALSE_COLOR
-            if (falsecolor_draw)
+            if (TAKEN_OVER_IN_LV(false_color, falsecolor_draw))
             {
                 if (k % 4 == 0)
                     BMP_LOCK( if (lv) draw_false_downsampled(); )

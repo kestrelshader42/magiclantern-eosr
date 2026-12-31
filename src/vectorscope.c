@@ -9,6 +9,7 @@
 #include "vram.h"
 #include "menu.h"
 #include "propvalues.h"
+#include "zebra.h"
 
 #ifdef FEATURE_VECTORSCOPE
 
@@ -114,6 +115,9 @@ static int vectorscope_coord_uv_to_pos(int U, int V)
     return pos;
 }
 
+/* for all pixels of one picture, read by vectorscope_start() */
+static int vectorscope_gain_now;
+
 void vectorscope_addpixel(uint8_t y, int8_t u, int8_t v)
 {
     if(vectorscope == NULL)
@@ -121,8 +125,9 @@ void vectorscope_addpixel(uint8_t y, int8_t u, int8_t v)
         return;
     }
     
-    int V = -v << vectorscope_gain;
-    int U = u << vectorscope_gain;
+    const int gain = vectorscope_gain_now;
+    int V = -v << gain;
+    int U = u << gain;
     
     int r = U*U + V*V;
     const int r_sqrt = (int)sqrtf(r);
@@ -139,7 +144,7 @@ void vectorscope_addpixel(uint8_t y, int8_t u, int8_t v)
     }
     else
     {
-        if (vectorscope_gain)
+        if (gain)
         {
             /* simulate better resolution */
             U += rand()%2;
@@ -275,13 +280,14 @@ void vectorscope_request_draw(int flag)
 
 void vectorscope_start()
 {
+    vectorscope_gain_now = TAKEN_OVER(vectorscope_gain, vectorscope_gain);
     vectorscope_init();
     vectorscope_clear();
 }
 
 void vectorscope_redraw()
 {
-    if(vectorscope_draw)
+    if(TAKEN_OVER(vectorscope, vectorscope_draw))
     {
         /* make sure memory address of bvram will be 4 byte aligned */
         BMP_LOCK( vectorscope_draw_image(os.x0 + 32, 64); )

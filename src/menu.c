@@ -2376,7 +2376,7 @@ static void pickbox_draw(struct menu_entry * entry, int x0, int y0)
         int y = y0 + (i-lo) * 32;
         if (i == sel)
             selection_bar_backend(MENU_BAR_COLOR, 45, x0-16, y, w, 32);
-        bmp_printf(fnt, x0, y, pickbox_string(entry, i));
+        bmp_printf(fnt, x0, y, "%s", pickbox_string(entry, i));
     }
     
     /*
@@ -5556,6 +5556,7 @@ menu_init( void )
     menu_find_by_name( "Expo",      ICON_ML_EXPO    );
     menu_find_by_name( "Overlay",   ICON_ML_OVERLAY );
     menu_find_by_name( "Movie",     ICON_ML_MOVIE   );
+    menu_find_by_name( "Cine",      ICON_ML_CINE    ); /* modules/cine; an empty page is not shown */
     menu_find_by_name( "Shoot",     ICON_ML_SHOOT   );
     menu_find_by_name( "Focus",     ICON_ML_FOCUS   );
     menu_find_by_name( "Display",   ICON_ML_DISPLAY );

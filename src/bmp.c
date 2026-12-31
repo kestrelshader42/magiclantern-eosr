@@ -730,7 +730,8 @@ static uint32_t indexed2rgbLUT[RGB_LUT_SIZE] = {
     0xffa5a5a5, 0xffaaaaaa, 0xffafafaf, 0xffb3b3b3, 0xffb8b8b8, // 65
     0xffbcbcbc, 0xffc1c1c1, 0xffc6c6c6, 0xffcacaca, 0xffcfcfcf, // 70
     0xffd3d3d3, 0xffd8d8d8, 0xffdddddd, 0xffe1e1e1, 0xffe6e6e6, // 75
-    0xffea0001  // 80: COLOR_REC_FRAME, COLOR_RED until its opacity is set
+    0xffea0001, // 80: COLOR_REC_FRAME, COLOR_RED until its opacity is set
+    0xffb200fe, 0xff0101ff, 0xff01ff01, 0xffffb2b2, 0xffffff01, 0xffff0101 // 81: COLOR_FALSE
 };
 
 

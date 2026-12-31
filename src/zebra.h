@@ -127,4 +127,15 @@ struct raw_highlight_info
  */
 extern void zebra_highlight_raw_advanced(struct raw_highlight_info * raw_highlight_info);
 
+/* A module with diagrams of its own (modules/cine) can take these tools over: what stands here counts instead of the user's setting, which stays as
+ * it is in the menu and in the settings file. -1: the setting counts */
+struct overlay_takeover
+{
+    int waveform, waveform_size, vectorscope, vectorscope_gain;
+    int histogram, false_color;     /* only over the live view */
+};
+extern struct overlay_takeover overlay_takeover;
+#define TAKEN_OVER(tool, setting) (overlay_takeover.tool < 0 ? (setting) : overlay_takeover.tool)
+#define TAKEN_OVER_IN_LV(tool, setting) (lv ? TAKEN_OVER(tool, setting) : (setting))
+
 #endif //_zebra_h_
